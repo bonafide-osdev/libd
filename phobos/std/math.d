@@ -669,8 +669,7 @@ unittest
 	[-1.0,	-.5,	1],
 	[2.0,	.5,	2],
 	[155.67e20,	0x1.A5F1C2EB3FE4Fp-1,	74],	// normal
-	//	[1.0e-320,	0x1.FAp-1,		-1063],
-// crashes darwin strtod
+	//	[1.0e-320,	0x1.FAp-1,		-1063],// crashes darwin strtod
 	[real.min,	.5,		-16381],
 	[real.min/2.0L,	.5,		-16382],	// denormal
 
