@@ -1,5 +1,7 @@
 # D support: the start code that calls a D program's main, and phobos
 # (D's standard library, being ported), which has the object module
+# (dl_iterate_phdr is a stub for the unwinder in libgcc_eh)
+C_CODE = dl_iterate_phdr.c
 ASM_CODE = startd.s
 CLEAN = libd.a
 
