@@ -1,5 +1,5 @@
-# D support: the start code that calls a D program's main, the object
-# module gdc needs, and phobos (D's standard library, empty so far)
+# D support: the start code that calls a D program's main, and phobos
+# (D's standard library, being ported), which has the object module
 ASM_CODE = startd.s
 CLEAN = libd.a
 
@@ -16,12 +16,12 @@ phobos/phobos.a:
 phobos-clean:
 	$(Q)$(MAKE) -C phobos clean
 
-# The template D programs include, a wrapper around lib's, and the
-# object module they are compiled against
+# The template D programs include, a wrapper around lib's, and phobos's
+# modules, which they import (svn pointed them at libd/phobos)
 install-dev-extras:
-	@mkdir -p $(DESTDIR)/build/ $(DESTDIR)/include/d/
+	@mkdir -p $(DESTDIR)/build/
 	@cp Makefile.user $(DESTDIR)/build/Makefile.user-d
-	@cp include/object.d $(DESTDIR)/include/d/
+	$(Q)$(MAKE) -C phobos install-imports
 
 install-dev: install-dev-extras
 
