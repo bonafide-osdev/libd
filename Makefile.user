@@ -1,0 +1,7 @@
+# The template D programs include: lib's, with libd's start code (which
+# calls the program's main) and phobos
+ALL_OBJS+=$(STAGING)/lib/libd.a $(STAGING)/lib/phobos.a
+LDOPTS+=$(STAGING)/lib/libd.a $(STAGING)/lib/phobos.a
+DFLAGS+=-I$(STAGING)/include/d
+
+include $(BUILD_HELPERS)/Makefile.user
