@@ -148,8 +148,7 @@ void _STI_critical_init(void)
     {	//printf("_STI_critical_init()\n");
 	pthread_mutexattr_init(&_criticals_attr);
 	pthread_mutexattr_settype(&_criticals_attr, PTHREAD_MUTEX_RECURSIVE);
-	pthread_mutex_init(&critical_section.cs, 0);
- // the global critical section doesn't need to be recursive
+	pthread_mutex_init(&critical_section.cs, 0); // the global critical section doesn't need to be recursive
 	inited = 1;
     }
 }
