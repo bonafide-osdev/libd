@@ -32,6 +32,7 @@ private import std.c.unix;
 private import gcc.threadsem;
 private import gcc.builtins;
 private import std.c.bfos.bfos;
+private import internal.gc.gcbfos;
 
 private extern (C) void* _d_gcc_query_stack_origin();
 
@@ -373,7 +374,7 @@ class Thread
 	t.state = TS.RUNNING;
 	me = who_am_i();
 	t.id = me.tid;
-	t.stackBottom = cast(void*) _d_gcc_query_stack_origin();
+	t.stackBottom = os_query_stackBottom();
 
 	assert(!allThreads[0]);
 	allThreads[0] = t;
@@ -381,7 +382,7 @@ class Thread
 	t.idx = 0;
 
 	/* Install signal handlers so we can suspend/resume threads
-	 */
+	 
 
 	int result;
 	sigaction_t sigact;
@@ -396,7 +397,7 @@ class Thread
 	result = sigaction(SIGUSR2, &sigact, null);
 	if (result)
 	    goto Lfail;
-
+	*/
 	if (! flagSuspend.create())
 	    goto Lfail;
 
@@ -420,20 +421,20 @@ class Thread
 	assert(sig == SIGUSR1);
 	// %% moved call to sem_post
 
-	sigset_t sigmask;
+	/*sigset_t sigmask;
 	result = sigfillset(&sigmask);
 	assert(result == 0);
 	result = sigdelset(&sigmask, SIGUSR2);
 	assert(result == 0);
-
+	*/
 	Thread t = getThis();
 	t.stackTop = getESP();
 	t.flags &= ~1;
 	flagSuspend.signal();
 	while (1)
 	{
-	    sigsuspend(&sigmask);	// suspend until SIGUSR2
-	    if (t.flags & 1)		// ensure it was resumeHandler()
+	   // sigsuspend(&sigmask);	// suspend until SIGUSR2
+	    //if (t.flags & 1)		// ensure it was resumeHandler()
 		break;
 	}
     }

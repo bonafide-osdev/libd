@@ -61,10 +61,10 @@ int os_mem_unmap(void *base, uint nbytes)
  * Determine "bottom" of stack (actually the top on x86 systems).
  */
 
-extern (C) extern void *tos;
+extern (C) extern void *tos_addr;
 void *os_query_stackBottom()
 {
-    return tos;
+    return tos_addr;
 }
 
 /**********************************************
