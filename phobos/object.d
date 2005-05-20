@@ -5,7 +5,21 @@ module object;
 
 alias bit = bool;	// bool is built in now: keep the old name
 
-version (AMD64)
+version (GNU)
+{
+    // (the gdc of 2005 said GNU_BitsPerPointer32 or 64: today's says D_LP64)
+    version (D_LP64)
+    {
+	alias ulong size_t;
+	alias long ptrdiff_t;
+    }
+    else
+    {
+	alias uint size_t;
+	alias int ptrdiff_t;
+    }
+}
+else version (X86_64)
 {
     alias ulong size_t;
     alias long ptrdiff_t;
@@ -66,6 +80,43 @@ class TypeInfo
 class TypeInfo_Typedef : TypeInfo
 {
     TypeInfo base;
+    char[] name;
+}
+
+class TypeInfo_Enum : TypeInfo_Typedef
+{
+}
+
+class TypeInfo_Pointer : TypeInfo
+{
+    TypeInfo next;
+}
+
+class TypeInfo_Array : TypeInfo
+{
+    TypeInfo next;
+}
+
+class TypeInfo_StaticArray : TypeInfo
+{
+    TypeInfo next;
+    size_t len;
+}
+
+class TypeInfo_AssociativeArray : TypeInfo
+{
+    TypeInfo next;
+    TypeInfo key;
+}
+
+class TypeInfo_Function : TypeInfo
+{
+    TypeInfo next;
+}
+
+class TypeInfo_Delegate : TypeInfo
+{
+    TypeInfo next;
 }
 
 class TypeInfo_Class : TypeInfo

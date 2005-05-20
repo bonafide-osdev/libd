@@ -50,3 +50,13 @@ else version (GNU_Sempahore_Pthreads)
 {
     // TODO
 }
+else
+{
+	private import std.c.bfos.bfos;
+	struct Semaphore {
+		lock my_lock;
+		bool create() { my_lock = initial_lock; return 1; }
+		void wait() { grab_lock(&my_lock); }
+		void signal() { release_lock(&my_lock); }
+	}
+}

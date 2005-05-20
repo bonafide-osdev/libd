@@ -28,7 +28,7 @@
 version = STACKGROWSDOWN;	// growing the stack means subtracting from the stack pointer
 				// (use for Intel X86 CPUs)
 				// else growing the stack means adding to the stack pointer
-//version = MULTI_THREADED;	// produce multithreaded version AHAHAHA I DONT THINK SO!
+version = MULTI_THREADED;	// produce multithreaded version
 
 /***************************************************/
 
@@ -42,20 +42,6 @@ import std.outofmemory;
 import std.gc;
 import gcstats;
 
-/*version (Win32)
-{
-    import win32;
-}
-else version (GNU)
-{
-    private import gcc.gcgcc;
-    private import gcc.builtins;
-}
-else version (linux)
-{
-    import gclinux;
-}*/
-
 import internal.gc.gcbfos;
 import gcc.builtins;
 
@@ -64,10 +50,15 @@ version (BigEndian)
 
 
 
-//version (MULTI_THREADED)
-//{
-//    import std.thread;
-//}
+version (MULTI_THREADED)
+{
+    import std.thread;
+}
+
+//alias GC* gc_t;
+alias GC gc_t;
+
+version (X86) version (D_InlineAsm) { version = Asm86; }
 
 /* ======================= Leak Detector =========================== */
 
@@ -172,13 +163,18 @@ alias void (*GC_FINALIZER)(void *p, void *dummy);
 
 class GCLock { }		// just a dummy so we can get a global lock
 
-struct GC
+const uint GCVERSION = 1;	// increment every time we change interface
+				// to GC.
+
+class GC
 {
     // For passing to debug code
     static uint line;
     static char *file;
 
-    Gcx *gcx;		// implementation
+    uint gcversion = GCVERSION;
+
+    Gcx *gcx;			// implementation
     static ClassInfo gcLock;	// global lock
 
     void initialize()
@@ -186,19 +182,6 @@ struct GC
 	gcLock = GCLock.classinfo;
 	gcx = cast(Gcx *)std.c.stdlib.calloc(1, Gcx.sizeof);
 	gcx.initialize();
-	/*version (Win32)
-	{
-	    setStackBottom(win32.os_query_stackBottom());
-	}
-	else version (GNU)
-	{
-	    gcc.gcgcc.gc_init_extra();
-	    setStackBottom(gcc.gcgcc.os_query_stackBottom());
-	}
-	else version (linux)
-	{
-	    setStackBottom(gclinux.os_query_stackBottom());
-	}*/
 	setStackBottom(internal.gc.gcbfos.os_query_stackBottom());
     }
 
@@ -226,21 +209,21 @@ struct GC
     }
 
     void *malloc(size_t size)
-    {//	void *p;
+    {	void *p;
 
-//	if (std.thread.Thread.nthreads == 1)
-//	{
+	if (std.thread.Thread.nthreads == 1)
+	{
 	    /* The reason this works is because none of the gc code
 	     * can start up a new thread from within mallocNoSync().
 	     * Skip the sync for speed reasons.
 	     */
 	    return mallocNoSync(size);
-//	}
-//	else synchronized (gcLock)
-//	{
-//	    p = mallocNoSync(size);
-//	}
-//	return p;
+	}
+	else synchronized (gcLock)
+	{
+	    p = mallocNoSync(size);
+	}
+	return p;
     }
 
     void *mallocNoSync(size_t size)
@@ -264,8 +247,8 @@ struct GC
 		{
 		    if (!gcx.allocPage(bin))	// try to find a new page
 		    {
-//			if (std.thread.Thread.nthreads == 1)
-//			{
+			if (std.thread.Thread.nthreads == 1)
+			{
 			    /* Then we haven't locked it yet. Be sure
 			     * and lock for a collection, since a finalizer
 			     * may start a new thread.
@@ -274,11 +257,11 @@ struct GC
 			    {
 				gcx.fullcollectshell();
 			    }
-//			}
-//			else if (!gcx.fullcollectshell())	// collect to find a new page
-//			{
+			}
+			else if (!gcx.fullcollectshell())	// collect to find a new page
+			{
 			    //gcx.newPool(1);
-//			}
+			}
 		    }
 		    if (!gcx.bucket[bin] && !gcx.allocPage(bin))
 		    {   int result;
@@ -549,7 +532,7 @@ struct GC
 	}
     }
 
-    void scanStaticData()
+    static void scanStaticData(gc_t g)
     {
 	void *pbot;
 	void *ptop;
@@ -560,12 +543,27 @@ struct GC
 	ptop = pbot + nbytes;
 	version (GNU) {
 	    if (pbot) {
-		addRange(pbot, ptop);
+		g.addRange(pbot, ptop);
 	    }
 	} else {
-	    addRange(pbot, ptop);
+	    g.addRange(pbot, ptop);
 	}
 	//debug(PRINTF) printf("-GC.scanStaticData()\n");
+    }
+
+    static void unscanStaticData(gc_t g)
+    {
+	void *pbot;
+	uint nbytes;
+
+	os_query_staticdataseg(&pbot, &nbytes);
+	version (GNU) {
+	    if (pbot) {
+		g.removeRange(pbot);
+	    }
+	} else {
+	    g.removeRange(pbot);
+	}
     }
 
 
@@ -773,7 +771,7 @@ const uint notbinsize[B_MAX] = [ ~(16u-1),~(32u-1),~(64u-1),~(128u-1),~(256u-1),
 
 struct Gcx
 {
-    debug (INVARIANT)
+    debug (THREADINVARIANT)
     {
 	pthread_t self;
 	void thread_Invariant()
@@ -1372,31 +1370,31 @@ struct Gcx
 	// get put on the stack so they'll be scanned
 	void *sp;
 	uint result;
-//	version (GNU)
-//	{
+	version (GNU)
+	{
 	    __builtin_unwind_init();
 	    sp = & sp;
-//	}
-//	else
-//	{
-//	    asm
-//	    {
-//		pushad		;
-//		mov	sp[EBP],ESP	;
-//	    }
-//	}
+	}
+	else
+	{
+	    asm
+	    {
+		pushad		;
+		mov	sp[EBP],ESP	;
+	    }
+	}
 	result = fullcollect(sp);
-//	version (GNU)
-//	{
+	version (GNU)
+	{
 	    // nothing to do
-//	}
-//	else
-//	{
-//	    asm
-//	    {
-//		popad		;
-//	    }
-//	}
+	}
+	else
+	{
+	    asm
+	    {
+		popad		;
+	    }
+	}
 	return result;
     }
 
@@ -1407,7 +1405,7 @@ struct Gcx
 
 	debug(COLLECT_PRINTF) printf("Gcx.fullcollect()\n");
 
-//	Thread.pauseAll();
+	Thread.pauseAll();
 
 	p_cache = null;
 	size_cache = 0;
@@ -1464,7 +1462,7 @@ struct Gcx
 			mark(cast(void *)context.Esp, t.stackBottom);
 			mark(&context.Edi, &context.Eip);
 		    }
-		    version (GNU)
+		    else version (GNU)
 		    {
 			if (t.isSelf())
 			    t.stackTop = Thread.getESP();
@@ -1747,7 +1745,7 @@ struct Gcx
 	debug(COLLECT_PRINTF) printf("recovered pages = %d\n", recoveredpages);
 	debug(COLLECT_PRINTF) printf("\tfree'd %u bytes, %u pages from %u pools\n", freed, freedpages, npools);
 
-//	Thread.resumeAll();
+	Thread.resumeAll();
 
 	return freedpages + recoveredpages;
     }

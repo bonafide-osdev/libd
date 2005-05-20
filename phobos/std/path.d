@@ -35,6 +35,15 @@ else version(Unix)
     const char[1] curdir = ".";
     const char[2] pardir = "..";
 }
+else
+{
+    const char[1] sep = "/";
+    const char[0] altsep;
+    const char[1] pathsep = ":";
+    const char[1] linesep = "\n";
+    const char[1] curdir = ".";
+    const char[2] pardir = "..";
+}
 
 
 /**************************

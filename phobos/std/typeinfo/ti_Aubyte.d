@@ -5,6 +5,8 @@ private import std.string;
 
 class TypeInfo_Ah : TypeInfo
 {
+    char[] toString() { return "ubyte[]"; }
+
     uint getHash(void *p)
     {	ubyte[] s = *cast(ubyte[]*)p;
 	uint len = s.length;
@@ -69,3 +71,9 @@ class TypeInfo_Ah : TypeInfo
     }
 }
 
+// void[]
+
+class TypeInfo_Av : TypeInfo_Ah
+{
+    char[] toString() { return "void[]"; }
+}

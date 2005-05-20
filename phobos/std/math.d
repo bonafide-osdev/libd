@@ -37,6 +37,9 @@ version (GNU)
  	return gcc.config.sqrtl(x);
     }
     alias gcc.config.ldexpl ldexp;
+
+    // Some functions are missing from msvcrt...
+    version (Windows) version = GNU_msvcrt_math;
 }
 else
 {
@@ -71,7 +74,8 @@ version (GNU_Need_exp2_log2) {
 } else {
     real exp2(real x)		{ return std.c.math.exp2l(x); }
 }
-real expm1(real x)		{ return std.c.math.expm1l(x); }
+version (GNU_msvcrt_math) { /* nothing */ } else
+    real expm1(real x)		{ return std.c.math.expm1l(x); }
 int  ilogb(real x)		{ return std.c.math.ilogbl(x); }
 real log(real x)		{ return std.c.math.logl(x); }
 real log10(real x)		{ return std.c.math.log10l(x); }
@@ -84,8 +88,10 @@ version (GNU_Need_exp2_log2) {
 real logb(real x)		{ return std.c.math.logbl(x); }
 real modf(real x, inout real y)	{ return std.c.math.modfl(x,&y); }
 real cbrt(real x)		{ return std.c.math.cbrtl(x); }
-real erf(real x)		{ return std.c.math.erfl(x); }
-real erfc(real x)		{ return std.c.math.erfcl(x); }
+version (GNU_msvcrt_math) { /* nothing */ } else
+    real erf(real x)		{ return std.c.math.erfl(x); }
+version (GNU_msvcrt_math) { /* nothing */ } else
+    real erfc(real x)		{ return std.c.math.erfcl(x); }
 real ceil(real x)		{ return std.c.math.ceill(x); }
 real floor(real x)		{ return std.c.math.floorl(x); }
 
@@ -669,7 +675,7 @@ unittest
 	[-1.0,	-.5,	1],
 	[2.0,	.5,	2],
 	[155.67e20,	0x1.A5F1C2EB3FE4Fp-1,	74],	// normal
-	//	[1.0e-320,	0x1.FAp-1,		-1063],// crashes darwin strtod
+	[1.0e-320,	0.98829225,		-1063],
 	[real.min,	.5,		-16381],
 	[real.min/2.0L,	.5,		-16382],	// denormal
 
@@ -692,7 +698,7 @@ unittest
 	int eptr;
 	real v = frexp(x, eptr);
 
-	//printf("frexp(%Lg) = %Lg, should be %Lg, eptr = %d, should be %d\n", x, v, e, eptr, exp);
+	//printf("frexp(%Lg) = %.8Lg, should be %.8Lg, eptr = %d, should be %d\n", x, v, e, eptr, exp);
 	assert(mfeq(e, v, .0000001));
 	assert(exp == eptr);
     }
@@ -739,13 +745,104 @@ real pow(real x, uint n)
 real pow(real x, int n)
 {
     if (n < 0)
-	return std.c.math.powl(x, n);
+	return pow(x, cast(real)n);
     else
 	return pow(x, cast(uint)n);
 }
 
 real pow(real x, real y)
 {
+    //version (linux) // C pow() often does not handle special values correctly
+    version (GNU) // ...assume the same for all GCC targets
+    {
+	if (isnan(y))
+	    return real.nan;
+
+	if (y == 0)
+	    return 1;		// even if x is NAN
+	if (isnan(x) && y != 0)
+	    return real.nan;
+	if (isinf(y))
+	{
+	    if (fabs(x) > 1)
+	    {
+		if (signbit(y))
+		    return +0.0;
+		else
+		    return real.infinity;
+	    }
+	    else if (fabs(x) == 1)
+	    {
+		return real.nan;
+	    }
+	    else // < 1
+	    {
+		if (signbit(y))
+		    return real.infinity;
+		else
+		    return +0.0;
+	    }
+	}
+	if (isinf(x))
+	{
+	    if (signbit(x))
+	    {   long i;
+
+		i = cast(long)y;
+		if (y > 0)
+		{
+		    if (i == y && i & 1)
+			return -real.infinity;
+		    else
+			return real.infinity;
+		}
+		else if (y < 0)
+		{
+		    if (i == y && i & 1)
+			return -0.0;
+		    else
+			return +0.0;
+		}
+	    }
+	    else
+	    {
+		if (y > 0)
+		    return real.infinity;
+		else if (y < 0)
+		    return +0.0;
+	    }
+	}
+
+	if (x == 0.0)
+	{
+	    if (signbit(x))
+	    {   long i;
+
+		i = cast(long)y;
+		if (y > 0)
+		{
+		    if (i == y && i & 1)
+			return -0.0;
+		    else
+			return +0.0;
+		}
+		else if (y < 0)
+		{
+		    if (i == y && i & 1)
+			return -real.infinity;
+		    else
+			return real.infinity;
+		}
+	    }
+	    else
+	    {
+		if (y > 0)
+		    return +0.0;
+		else if (y < 0)
+		    return real.infinity;
+	    }
+	}
+    }
     return std.c.math.powl(x, y);
 }
 

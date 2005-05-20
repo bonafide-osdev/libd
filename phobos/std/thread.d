@@ -20,28 +20,26 @@
  *     distribution.
  */
 
+/* NOTE: This file has been patched from the original DMD distribution to
+   work with the GDC compiler.
+
+   Modified by David Friedman, September 2004
+*/
+
 module std.thread;
 
-//debug=thread;
+/* ================================ GCC ================================= */
 
-/* ================================ Win32 ================================= */
-
-version (Win32)
+version (GNU)
 {
 
-private import std.c.windows.windows;
+private import std.c.unix;
+private import gcc.threadsem;
+private import gcc.builtins;
+private import std.c.bfos.bfos;
 
-extern (Windows) alias uint (*stdfp)(void *);
+private extern (C) void* _d_gcc_query_stack_origin();
 
-extern (C)
-    thread_hdl _beginthreadex(void* security, uint stack_size,
-	stdfp start_addr, void* arglist, uint initflag,
-	thread_id* thrdaddr);
-
-// This is equivalent to a HANDLE from windows.d
-alias HANDLE thread_hdl;
-
-alias uint thread_id;
 
 class ThreadError : Error
 {
@@ -68,9 +66,9 @@ class Thread
 	this.dg = dg;
     }
 
-    thread_hdl hdl;
-    thread_id id;
+    pthread_t id;
     void* stackBottom;
+    void* stackTop;
 
     void start()
     {
@@ -92,16 +90,19 @@ class Thread
 		}
 	    }
 	    nthreads++;
-	}
 
-	state = TS.RUNNING;
-	hdl = _beginthreadex(null, 0, &threadstart, this, 0, &id);
-	if (hdl == cast(thread_hdl)0)
-	{   state = TS.TERMINATED;
-	    allThreads[idx] = null;
-	    idx = -1;
-	    error("failed to start");
-	}
+	    state = TS.RUNNING;
+	    int result;
+	    //printf("creating thread x%x\n", this);
+	    result = create_thread(&threadstart , cast(uint)(4096), "p\0", this);
+	    if (!result)
+	    {   state = TS.TERMINATED;
+		allThreads[idx] = null;
+		idx = -1;
+		error("failed to start");	// BUG: should report errno
+	    }
+	} // %% changed end of sync region
+	//printf("t = x%x, id = %d\n", this, id);
     }
 
     int run()
@@ -117,14 +118,19 @@ class Thread
 	if (this is getThis())
 	    error("wait on self");
 	if (state == TS.RUNNING)
-	{   DWORD dw;
+	{   int result;
+	    void *value;
 
-	    dw = WaitForSingleObject(hdl, 0xFFFFFFFF);
+	    result = pthread_join(id, &value);
+	    if (result)
+		error("failed to wait");
 	}
     }
 
     void wait(uint milliseconds)
     {
+	wait();
+	/+ not implemented
 	if (this is getThis())
 	    error("wait on self");
 	if (state == TS.RUNNING)
@@ -132,6 +138,7 @@ class Thread
 
 	    dw = WaitForSingleObject(hdl, milliseconds);
 	}
+	+/
     }
 
     enum TS
@@ -156,6 +163,7 @@ class Thread
 
     void setPriority(PRIORITY p)
     {
+	/+ not implemented
 	int nPriority;
 
 	switch (p)
@@ -176,21 +184,30 @@ class Thread
 
 	if (SetThreadPriority(hdl, nPriority) == THREAD_PRIORITY_ERROR_RETURN)
 	    error("set priority");
+	+/
+    }
+
+    int isSelf()
+    {
+	//printf("id = %d, self = %d\n", id, pthread_self());
+	return pthread_equal(pthread_self(), id);
     }
 
     static Thread getThis()
     {
-	thread_id id;
+	pthread_t id;
 	Thread result;
 
 	//printf("getThis(), allThreadsDim = %d\n", allThreadsDim);
 	synchronized (threadLock)
 	{
-	    id = GetCurrentThreadId();
+	    id = pthread_self();
+	    //printf("id = %d\n", id);
 	    for (int i = 0; i < allThreadsDim; i++)
 	    {
 		Thread t = allThreads[i];
-		if (t && id == t.id)
+		//printf("allThreads[%d] = x%x, id = %d\n", i, t, (t ? t.id : 0));
+		if (t && pthread_equal(id, t.id))
 		{
 		    return t;
 		}
@@ -208,13 +225,29 @@ class Thread
 
     void pause()
     {
-	if (state != TS.RUNNING || SuspendThread(hdl) == 0xFFFFFFFF)
+	if (state == TS.RUNNING)
+	{   int result;
+
+	    result = pthread_kill(id, SIGUSR1);
+	    if (result)
+		error("cannot pause");
+	    else
+		flagSuspend.wait();	// wait for acknowledgement
+	}
+	else
 	    error("cannot pause");
     }
 
     void resume()
     {
-	if (state != TS.RUNNING || ResumeThread(hdl) == 0xFFFFFFFF)
+	if (state == TS.RUNNING)
+	{   int result;
+
+	    result = pthread_kill(id, SIGUSR2);
+	    if (result)
+		error("cannot resume");
+	}
+	else
 	    error("cannot resume");
     }
 
@@ -223,13 +256,27 @@ class Thread
 	if (nthreads > 1)
 	{
 	    Thread tthis = getThis();
+	    int npause = 0;
 
 	    for (int i = 0; i < allThreadsDim; i++)
 	    {   Thread t;
 
 		t = allThreads[i];
 		if (t && t !== tthis && t.state == TS.RUNNING)
-		    t.pause();
+		{   int result;
+
+		    result = pthread_kill(t.id, SIGUSR1);
+		    if (result)
+			getThis().error("cannot pause");
+		    else
+			npause++;	// count of paused threads
+		}
+	    }
+	    
+	    // Wait for each paused thread to acknowledge
+	    while (npause--)
+	    {
+		flagSuspend.wait();
 	    }
 	}
     }
@@ -252,7 +299,7 @@ class Thread
 
     static void yield()
     {
-	Sleep(0);
+	sched_yield();
     }
 
     static uint nthreads = 1;
@@ -261,10 +308,12 @@ class Thread
 
     static uint allThreadsDim;
     static Object threadLock;
-    static Thread[0x400] allThreads;	// length matches value in C runtime
+    static Thread[/*_POSIX_THREAD_THREADS_MAX*/ 100] allThreads;
+    static Semaphore flagSuspend;
 
     TS state;
     int idx = -1;			// index into allThreads[]
+    int flags = 0;
 
     int (*fp)(void *);
     void *arg;
@@ -281,13 +330,18 @@ class Thread
      * This is just a wrapper to interface between C rtl and Thread.run().
      */
 
-    extern (Windows) static uint threadstart(void *p)
+    extern (C) static void *threadstart(void *p)
     {
 	Thread t = cast(Thread)p;
 	int result;
 
-	debug (thread) printf("Starting thread %d\n", t.idx);
-	t.stackBottom = os_query_stackBottom();
+	debug (thread) printf("Starting thread x%x (%d)\n", t, t.idx);
+
+	// Need to set t.id here, because thread is off and running
+	// before pthread_create() sets it.
+	t.id = pthread_self();
+
+	t.stackBottom = getESP();
 	try
 	{
 	    result = t.run();
@@ -304,7 +358,7 @@ class Thread
 	allThreads[t.idx] = null;
 	t.idx = -1;
 	nthreads--;
-	return result;
+	return cast(void*)result;
     }
 
 
@@ -319,72 +373,98 @@ class Thread
 	Thread t = new Thread();
 
 	t.state = TS.RUNNING;
-	t.id = GetCurrentThreadId();
-	t.hdl = Thread.getCurrentThreadHandle();
-	t.stackBottom = os_query_stackBottom();
+	t.id = pthread_self();
+	t.stackBottom = cast(void*) _d_gcc_query_stack_origin();
 
 	assert(!allThreads[0]);
 	allThreads[0] = t;
 	allThreadsDim = 1;
 	t.idx = 0;
+
+	/* Install signal handlers so we can suspend/resume threads
+	 */
+
+	int result;
+	sigaction_t sigact;
+	result = sigfillset(&sigact.sa_mask);
+	if (result)
+	    goto Lfail;
+	sigact.sa_handler = &pauseHandler;
+	result = sigaction(SIGUSR1, &sigact, null);
+	if (result)
+	    goto Lfail;
+	sigact.sa_handler = &resumeHandler;
+	result = sigaction(SIGUSR2, &sigact, null);
+	if (result)
+	    goto Lfail;
+
+	if (! flagSuspend.create())
+	    goto Lfail;
+
+	return;
+
+      Lfail:
+	getThis().error("cannot initialize threads");
     }
 
-    static ~this()
-    {
-	if (allThreadsDim)
+    /**********************************
+     * This gets called when a thread gets SIGUSR1.
+     */
+
+    extern (C) static void pauseHandler(int sig)
+    {	int result;
+
+	// Save all registers on the stack so they'll be scanned by the GC
+	__builtin_unwind_init();
+    
+
+	assert(sig == SIGUSR1);
+	// %% moved call to sem_post
+
+	sigset_t sigmask;
+	result = sigfillset(&sigmask);
+	assert(result == 0);
+	result = sigdelset(&sigmask, SIGUSR2);
+	assert(result == 0);
+
+	Thread t = getThis();
+	t.stackTop = getESP();
+	t.flags &= ~1;
+	flagSuspend.signal();
+	while (1)
 	{
-	    CloseHandle(allThreads[0].hdl);
-	    allThreads[0].hdl = GetCurrentThread();
+	    sigsuspend(&sigmask);	// suspend until SIGUSR2
+	    if (t.flags & 1)		// ensure it was resumeHandler()
+		break;
 	}
     }
-          
-    /********************************************
-     * Returns the handle of the current thread.
-     * This is needed because GetCurrentThread() always returns -2 which
-     * is a pseudo-handle representing the current thread.
-     * The returned thread handle is a windows resource and must be explicitly
-     * closed.
-     * Many thanks to Justin (jhenzie@mac.com) for figuring this out
-     * and providing the fix.
+
+    /**********************************
+     * This gets called when a thread gets SIGUSR2.
      */
-    static thread_hdl getCurrentThreadHandle()
+
+    extern (C) static void resumeHandler(int sig)
     {
-	thread_hdl currentThread = GetCurrentThread();
-	thread_hdl actualThreadHandle;
+	Thread t = getThis();
 
-	//thread_hdl currentProcess = cast(thread_hdl)-1;
-	thread_hdl currentProcess = GetCurrentProcess(); // http://www.digitalmars.com/drn-bin/wwwnews?D/21217
+	t.flags |= 1;
+    }
 
-
-	uint access = cast(uint)0x00000002;
-
-	DuplicateHandle(currentProcess, currentThread, currentProcess,
-			 &actualThreadHandle, cast(uint)0, TRUE, access);
-
-	return actualThreadHandle;
-     }
-}
-
-
-/**********************************************
- * Determine "bottom" of stack (actually the top on Win32 systems).
- */
-
-void *os_query_stackBottom()
-{
-    asm
+    static void* getESP()
     {
-	naked			;
-	mov	EAX,FS:4	;
-	ret			;
+	// TODO add builtin for using stack_pointer_rtx
+	int dummy;
+	return & dummy + 1; // +1 doesn't help much; also assume stack grows down
     }
 }
 
+
 }
+
 
 /* ================================ linux ================================= */
 
-version (linux)
+else version (linux)
 {
 
 private import std.c.linux.linux;
@@ -492,7 +572,6 @@ class Thread
 		}
 	    }
 	    nthreads++;
-	}
 
 	state = TS.RUNNING;
 	int result;
@@ -504,6 +583,7 @@ class Thread
 	    idx = -1;
 	    error("failed to start");	// BUG: should report errno
 	}
+	} // %% changed end of sync region
 	//printf("t = x%x, id = %d\n", this, id);
     }
 
@@ -824,7 +904,7 @@ class Thread
 	}
 
 	assert(sig == SIGUSR1);
-	sem_post(&flagSuspend);
+	// %% moved call to sem_post
 
 	sigset_t sigmask;
 	result = sigfillset(&sigmask);
@@ -835,6 +915,7 @@ class Thread
 	Thread t = getThis();
 	t.stackTop = getESP();
 	t.flags &= ~1;
+	sem_post(&flagSuspend);
 	while (1)
 	{
 	    sigsuspend(&sigmask);	// suspend until SIGUSR2

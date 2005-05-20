@@ -28,12 +28,19 @@
    Modified by David Friedman, September 2004
 */
 
+/* NOTE: modified to support BFOS instead of win32/unix(linux)
+
+   Modified by Scott Parlane, May 2005
+*/
+
 module std.file;
 
 private import std.c.stdio;
 private import std.c.stdlib;
 private import std.path;
 private import std.string;
+private import std.bfos.vfs;
+private import std.c.bfos.bfos;
 
 /***********************************
  */
@@ -55,31 +62,16 @@ class FileException : Exception
     }
 
     this(char[] name, uint errno)
-    {
-	this(name, SysError.msg(errno));
+    { char* s = strerror(errno);
+	this(name, std.string.toString(s).dup);
 	this.errno = errno;
     }
 }
 
 /***********************************
  * Basic File operations.
+ * WARNING: interfaces directly with vfs (doesnt use things)
  */
-
-/* =========================== Win32 ======================= */
-
-version (Win32)
-{
-
-private import std.c.windows.windows;
-private import std.utf;
-
-int useWfuncs = 1;
-
-static this()
-{
-    // Win 95, 98, ME do not implement the W functions
-    useWfuncs = (GetVersion() < 0x80000000);
-}
 
 /********************************************
  * Read a file.
@@ -87,52 +79,34 @@ static this()
  *	array of bytes read
  */
 
-void[] read(char[] name)
+void[] read(char[] name,mimetype_t mimetype)
 {
-    DWORD size;
-    DWORD numread;
-    HANDLE h;
+    uint size;
+    vfs_object *vo = vfs_open(name,mimetype,0x1); // get the file handler for RO mode
     byte[] buf;
 
-    if (useWfuncs)
-    {
-	wchar* namez = std.utf.toUTF16z(name);
-	h = CreateFileW(namez,GENERIC_READ,FILE_SHARE_READ,null,OPEN_EXISTING,
-	    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN,cast(HANDLE)null);
-    }
-    else
-    {
-	char* namez = toMBSz(name);
-	h = CreateFileA(namez,GENERIC_READ,FILE_SHARE_READ,null,OPEN_EXISTING,
-	    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN,cast(HANDLE)null);
-    }
-
-    if (h == INVALID_HANDLE_VALUE)
+    if (vo == null) // failed miserably
 	goto err1;
 
-    size = GetFileSize(h, null);
-    if (size == INVALID_FILE_SIZE)
+    size = vfs_get_file_size(vo);
+    if (size == -1)
 	goto err2;
 
     buf = new byte[size];
 
-    if (ReadFile(h,buf,size,&numread,null) != 1)
+    if (vfs_read(vo,buf,0,size) != size)
 	goto err2;
 
-    if (numread != size)
-	goto err2;
-
-    if (!CloseHandle(h))
-	goto err;
+    vfs_close(vo);
 
     return buf;
 
 err2:
-    CloseHandle(h);
+    vfs_close(vo);
 err:
     delete buf;
 err1:
-    throw new FileException(name, GetLastError());
+    throw new FileException(name, __errno);
 }
 
 /*********************************************
@@ -141,64 +115,42 @@ err1:
  *	0	success
  */
 
-void write(char[] name, void[] buffer)
+void write(char[] name, void[] buffer, mimetype_t mimetype)
 {
-    HANDLE h;
-    DWORD numwritten;
-
-    if (useWfuncs)
-    {
-	wchar* namez = std.utf.toUTF16z(name);
-	h = CreateFileW(namez,GENERIC_WRITE,0,null,CREATE_ALWAYS,
-	    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN,cast(HANDLE)null);
-    }
-    else
-    {
-	char* namez = toMBSz(name);
-	h = CreateFileA(namez,GENERIC_WRITE,0,null,CREATE_ALWAYS,
-	    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN,cast(HANDLE)null);
-    }
-    if (h == INVALID_HANDLE_VALUE)
-	goto err;
-
-    if (WriteFile(h,buffer,buffer.length,&numwritten,null) != 1)
-	goto err2;
-
-    if (buffer.length != numwritten)
-	goto err2;
+    uint size;
+    vfs_object *vo = vfs_open(name,mimetype,0x2); // get the file handler for RW mode
     
-    if (!CloseHandle(h))
+    if (vo == null) // failed miserably
 	goto err;
+
+    size = vfs_get_file_size(vo);
+    if (size == -1)
+	goto err2;
+
+    // write to the file
+    // if (vfs_write(vo,buf,0,size) != size)
+    //	goto err2;
+
+    vfs_close(vo);
+
     return;
 
 err2:
-    CloseHandle(h);
+    vfs_close(vo);
 err:
-    throw new FileException(name, GetLastError());
+    throw new FileException(name, __errno);
 }
 
-
+// the following are NOT supported currently
 /*********************************************
  * Append to a file.
  */
 
 void append(char[] name, void[] buffer)
 {
-    HANDLE h;
-    DWORD numwritten;
+/*    vfs_object vo;
+    uint numwritten;
 
-    if (useWfuncs)
-    {
-	wchar* namez = std.utf.toUTF16z(name);
-	h = CreateFileW(namez,GENERIC_WRITE,0,null,OPEN_ALWAYS,
-	    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN,cast(HANDLE)null);
-    }
-    else
-    {
-	char* namez = toMBSz(name);
-	h = CreateFileA(namez,GENERIC_WRITE,0,null,OPEN_ALWAYS,
-	    FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN,cast(HANDLE)null);
-    }
     if (h == INVALID_HANDLE_VALUE)
 	goto err;
 
@@ -218,6 +170,7 @@ err2:
     CloseHandle(h);
 err:
     throw new FileException(name, GetLastError());
+*/
 }
 
 
@@ -227,6 +180,7 @@ err:
 
 void rename(char[] from, char[] to)
 {
+/*
     BOOL result;
 
     if (useWfuncs)
@@ -235,6 +189,7 @@ void rename(char[] from, char[] to)
 	result = MoveFileA(toMBSz(from), toMBSz(to));
     if (!result)
 	throw new FileException(to, GetLastError());
+*/
 }
 
 
@@ -244,7 +199,7 @@ void rename(char[] from, char[] to)
 
 void remove(char[] name)
 {
-    BOOL result;
+/*    BOOL result;
 
     if (useWfuncs)
 	result = DeleteFileW(std.utf.toUTF16z(name));
@@ -252,6 +207,7 @@ void remove(char[] name)
 	result = DeleteFileA(toMBSz(name));
     if (!result)
 	throw new FileException(name, GetLastError());
+*/
 }
 
 
@@ -259,52 +215,40 @@ void remove(char[] name)
  * Get file size.
  */
 
-ulong getSize(char[] name)
+ulong getSize(char[] name, mimetype_t mimetype)
 {
-    HANDLE findhndl;
-    uint resulth;
-    uint resultl;
+    vfs_object *vo = vfs_open(name,mimetype,0x2); // get the file handler for RW mode
+    ulong result;
 
-    if (useWfuncs)
-    {
-	WIN32_FIND_DATAW filefindbuf;
+    if (vo == null) // failed miserably
+	goto err1;
 
-	findhndl = FindFirstFileW(std.utf.toUTF16z(name), &filefindbuf);
-	resulth = filefindbuf.nFileSizeHigh;
-	resultl = filefindbuf.nFileSizeLow;
-    }
-    else
-    {
-	WIN32_FIND_DATA filefindbuf;
+    result = vfs_get_file_size(vo);
 
-	findhndl = FindFirstFileA(toMBSz(name), &filefindbuf);
-	resulth = filefindbuf.nFileSizeHigh;
-	resultl = filefindbuf.nFileSizeLow;
-    }
+    vfs_close(vo);
+    return result;
 
-    if (findhndl == cast(HANDLE)-1)
-    {
-	throw new FileException(name, GetLastError());
-    }
-    FindClose(findhndl);
-    return (cast(ulong)resulth << 32) + resultl;
+err1:
+    throw new FileException(name, __errno);
 }
 
 /***************************************************
- * Does file (or directory) exist?
+ * Does file exist?
  */
 
-int exists(char[] name)
+int exists(char[] name,mimetype_t mimetype)
 {
+    vfs_object *vo = vfs_open(name, mimetype, 0x0); // open with no mode
     uint result;
 
-    if (useWfuncs)
-	// http://msdn.microsoft.com/library/default.asp?url=/library/en-us/fileio/base/getfileattributes.asp
-	result = GetFileAttributesW(std.utf.toUTF16z(name));
+    if(vo == null)
+	result = 0;
     else
-	result = GetFileAttributesA(toMBSz(name));
+	result = 1;
 
-    return (result == 0xFFFFFFFF) ? 0 : 1;
+    vfs_close(vo);
+
+    return result;
 }
 
 /***************************************************
@@ -313,7 +257,7 @@ int exists(char[] name)
 
 uint getAttributes(char[] name)
 {
-    uint result;
+/*    uint result;
 
     if (useWfuncs)
 	result = GetFileAttributesW(std.utf.toUTF16z(name));
@@ -324,15 +268,21 @@ uint getAttributes(char[] name)
 	throw new FileException(name, GetLastError());
     }
     return result;
+*/
 }
 
+deprecated
+{
+    int isfile(char[] name);
+    int isdir(char[] name);
+}
 /****************************************************
  * Is name a file?
  */
 
 int isfile(char[] name)
 {
-    return (getAttributes(name) & FILE_ATTRIBUTE_DIRECTORY) == 0;
+//    return (getAttributes(name) & FILE_ATTRIBUTE_DIRECTORY) == 0;return 0;
 }
 
 /****************************************************
@@ -341,7 +291,8 @@ int isfile(char[] name)
 
 int isdir(char[] name)
 {
-    return (getAttributes(name) & FILE_ATTRIBUTE_DIRECTORY) != 0;
+//    return (getAttributes(name) & FILE_ATTRIBUTE_DIRECTORY) != 0;
+return 0;
 }
 
 /****************************************************
@@ -349,7 +300,7 @@ int isdir(char[] name)
  */
 
 void chdir(char[] pathname)
-{   BOOL result;
+{/*   BOOL result;
 
     if (useWfuncs)
 	result = SetCurrentDirectoryW(std.utf.toUTF16z(pathname));
@@ -360,6 +311,7 @@ void chdir(char[] pathname)
     {
 	throw new FileException(pathname, GetLastError());
     }
+*/
 }
 
 /****************************************************
@@ -367,7 +319,7 @@ void chdir(char[] pathname)
  */
 
 void mkdir(char[] pathname)
-{   BOOL result;
+{/*   BOOL result;
 
     if (useWfuncs)
 	result = CreateDirectoryW(std.utf.toUTF16z(pathname), null);
@@ -378,6 +330,7 @@ void mkdir(char[] pathname)
     {
 	throw new FileException(pathname, GetLastError());
     }
+*/
 }
 
 /****************************************************
@@ -385,7 +338,7 @@ void mkdir(char[] pathname)
  */
 
 void rmdir(char[] pathname)
-{   BOOL result;
+{/*   BOOL result;
 
     if (useWfuncs)
 	result = RemoveDirectoryW(std.utf.toUTF16z(pathname));
@@ -396,6 +349,7 @@ void rmdir(char[] pathname)
     {
 	throw new FileException(pathname, GetLastError());
     }
+*/
 }
 
 /****************************************************
@@ -404,7 +358,7 @@ void rmdir(char[] pathname)
 
 char[] getcwd()
 {
-    if (useWfuncs)
+/*    if (useWfuncs)
     {
 	wchar[] dir;
 	int len;
@@ -437,6 +391,7 @@ char[] getcwd()
 
 Lerr:
     throw new FileException("getcwd", GetLastError());
+*/
 }
 
 /***************************************************
@@ -445,7 +400,7 @@ Lerr:
 
 char[][] listdir(char[] pathname)
 {
-    char[][] result;
+/*    char[][] result;
     
     bool listing(char[] filename)
     {
@@ -455,11 +410,12 @@ char[][] listdir(char[] pathname)
     
     listdir(pathname, &listing);
     return result;
+*/
 }
 
 void listdir(char[] pathname, bool delegate(char[] filename) callback)
 {
-    char[] c;
+/*    char[] c;
     HANDLE h;
 
     c = std.path.join(pathname, "*.*");
@@ -516,400 +472,25 @@ void listdir(char[] pathname, bool delegate(char[] filename) callback)
 	    FindClose(h);
 	}
     }
-}
-
-/******************************************
- * Since Win 9x does not support the "W" API's, first convert
- * to wchar, then convert to multibyte using the current code
- * page.
- * (Thanks to yaneurao for this)
- */
-
-char* toMBSz(char[] s)
-{
-    // Only need to do this if any chars have the high bit set
-    foreach (char c; s)
-    {
-	if (c >= 0x80)
-	{   char[] result;
-	    int i;
-	    wchar* ws = std.utf.toUTF16z(s);
-	    result.length = WideCharToMultiByte(0, 0, ws, -1, null, 0, null, null);
-	    i = WideCharToMultiByte(0, 0, ws, -1, result, result.length, null, null);
-	    assert(i == result.length);
-	    return result;
-	}
-    }
-    return std.string.toStringz(s);
-}
-
-}
-
-/* =========================== linux ======================= */
-
-// else version (GNU)
-/*
-  {
-    version (Unix) {
-      private import std.c.unix;
-    }
-  }
- */
-
-version (linux) {
-    version = Unix;
-}
-
-version (Unix)
-{
-    version (GNU) {
-	private import std.c.unix;
-	alias std.c.unix unix;
-    } else version (linux) {
-	private import std.c.linux.linux;
-	alias std.c.linux.linux unix;
-    }
-
-
-/********************************************
- * Read a file.
- * Returns:
- *	array of bytes read
- */
-
-void[] read(char[] name)
-{
-    uint size;
-    uint numread;
-    int fd;
-    struct_stat statbuf;
-    byte[] buf;
-    char *namez;
-
-    namez = toStringz(name);
-    //printf("file.read('%s')\n",namez);
-    fd = unix.open(namez, O_RDONLY);
-    if (fd == -1)
-    {
-        //printf("\topen error, errno = %d\n",getErrno());
-        goto err1;
-    }
-
-    //printf("\tfile opened\n");
-    if (unix.fstat(fd, &statbuf))
-    {
-        //printf("\tfstat error, errno = %d\n",getErrno());
-        goto err2;
-    }
-    size = statbuf.st_size;
-    buf = new byte[size];
-
-    numread = unix.read(fd, cast(char*)buf, size);
-    if (numread != size)
-    {
-        //printf("\tread error, errno = %d\n",getErrno());
-        goto err2;
-    }
-
-    if (unix.close(fd) == -1)
-    {
-	//printf("\tclose error, errno = %d\n",getErrno());
-        goto err;
-    }
-
-    return buf;
-
-err2:
-    unix.close(fd);
-err:
-    delete buf;
-
-err1:
-    throw new FileException(name, getErrno());
-}
-
-/*********************************************
- * Write a file.
- * Returns:
- *	0	success
- */
-
-void write(char[] name, void[] buffer)
-{
-    int fd;
-    int numwritten;
-    char *namez;
-
-    namez = toStringz(name);
-    fd = unix.open(namez, O_CREAT | O_WRONLY | O_TRUNC, 0660);
-    if (fd == -1)
-        goto err;
-
-    numwritten = unix.write(fd, buffer, buffer.length);
-    if (buffer.length != numwritten)
-        goto err2;
-
-    if (unix.close(fd) == -1)
-        goto err;
-
-    return;
-
-err2:
-    unix.close(fd);
-err:
-    throw new FileException(name, getErrno());
-}
-
-
-/*********************************************
- * Append to a file.
- */
-
-void append(char[] name, void[] buffer)
-{
-    int fd;
-    int numwritten;
-    char *namez;
-
-    namez = toStringz(name);
-    fd = unix.open(namez, O_APPEND | O_WRONLY | O_CREAT, 0660);
-    if (fd == -1)
-        goto err;
-
-    numwritten = unix.write(fd, buffer, buffer.length);
-    if (buffer.length != numwritten)
-        goto err2;
-
-    if (unix.close(fd) == -1)
-        goto err;
-
-    return;
-
-err2:
-    unix.close(fd);
-err:
-    throw new FileException(name, getErrno());
-}
-
-
-/***************************************************
- * Rename a file.
- */
-
-void rename(char[] from, char[] to)
-{
-    char *fromz = toStringz(from);
-    char *toz = toStringz(to);
-
-    if (std.c.stdio.rename(fromz, toz) == -1)
-	throw new FileException(to, getErrno());
-}
-
-
-/***************************************************
- * Delete a file.
- */
-
-void remove(char[] name)
-{
-    if (std.c.stdio.remove(toStringz(name)) == -1)
-	throw new FileException(name, getErrno());
-}
-
-
-/***************************************************
- * Get file size.
- */
-
-ulong getSize(char[] name)
-{
-    uint size;
-    int fd;
-    struct_stat statbuf;
-    char *namez;
-
-    namez = toStringz(name);
-    //printf("file.getSize('%s')\n",namez);
-    fd = unix.open(namez, O_RDONLY);
-    if (fd == -1)
-    {
-        //printf("\topen error, errno = %d\n",getErrno());
-        goto err1;
-    }
-
-    //printf("\tfile opened\n");
-    if (unix.fstat(fd, &statbuf))
-    {
-        //printf("\tfstat error, errno = %d\n",getErrno());
-        goto err2;
-    }
-    size = statbuf.st_size;
-
-    if (unix.close(fd) == -1)
-    {
-	//printf("\tclose error, errno = %d\n",getErrno());
-        goto err;
-    }
-
-    return size;
-
-err2:
-    unix.close(fd);
-err:
-err1:
-    throw new FileException(name, getErrno());
-}
-
-
-/***************************************************
- * Get file attributes.
- */
-
-uint getAttributes(char[] name)
-{
-    struct_stat statbuf;
-    char *namez;
-
-    namez = toStringz(name);
-    if (unix.stat(namez, &statbuf))
-    {
-	throw new FileException(name, getErrno());
-    }
-
-    return statbuf.st_mode;
-}
-
-/****************************************************
- * Does file/directory exist?
- */
-
-int exists(char[] name)
-{
-    struct_stat statbuf;
-    char *namez;
-
-    namez = toStringz(name);
-    if (unix.stat(namez, &statbuf))
-    {
-	return 0;
-    }
-
-    return 1;
-}
-
-/****************************************************
- * Is name a file?
- */
-
-int isfile(char[] name)
-{
-    return getAttributes(name) & S_IFREG;	// regular file
-}
-
-/****************************************************
- * Is name a directory?
- */
-
-int isdir(char[] name)
-{
-    return getAttributes(name) & S_IFDIR;
-}
-
-/****************************************************
- * Change directory.
- */
-
-void chdir(char[] pathname)
-{
-    if (unix.chdir(toStringz(pathname)))
-    {
-	throw new FileException(pathname, getErrno());
-    }
-}
-
-/****************************************************
- * Make directory.
- */
-
-void mkdir(char[] pathname)
-{
-    if (unix.mkdir(toStringz(pathname), 0777))
-    {
-	throw new FileException(pathname, getErrno());
-    }
-}
-
-/****************************************************
- * Remove directory.
- */
-
-void rmdir(char[] pathname)
-{
-    if (unix.rmdir(toStringz(pathname)))
-    {
-	throw new FileException(pathname, getErrno());
-    }
-}
-
-/****************************************************
- * Get current directory.
- */
-
-char[] getcwd()
-{   char* p;
-
-    p = unix.getcwd(null, 0);
-    if (!p)
-    {
-	throw new FileException("cannot get cwd", getErrno());
-    }
-
-    size_t len = std.string.strlen(p);
-    char[] buf = new char[len];
-    buf[] = p[0 .. len];
-    std.c.stdlib.free(p);
-    return buf;
+*/
 }
 
 /***************************************************
- * Return contents of directory.
+ * Copy a file.
  */
 
-char[][] listdir(char[] pathname)
+void copy(char[] from, char[] to)
 {
-    char[][] result;
-    
-    bool listing(char[] filename)
-    {
-	result ~= filename;
-	return true; // continue
-    }
-    
-    listdir(pathname, &listing);
-    return result;
+/*    BOOL result;
+
+    if (useWfuncs)
+	result = CopyFileW(std.utf.toUTF16z(from), std.utf.toUTF16z(to), false);
+    else
+	result = CopyFileA(toMBSz(from), toMBSz(to), false);
+    if (!result)
+         throw new FileException(to, GetLastError());
+*/
 }
 
-void listdir(char[] pathname, bool delegate(char[] filename) callback)
-{
-    DIR* h;
-    dirent* fdata;
-    
-    h = opendir(toStringz(pathname));
-    if (h)	// if !h, should we throw exception?
-    {
-	while((fdata = readdir(h)) != null)
-	{
-	    // Skip "." and ".."
-	    if (!std.string.strcmp(fdata.d_name, ".") ||
-		!std.string.strcmp(fdata.d_name, ".."))
-		    continue;
-	    
-	    int len = std.string.strlen(fdata.d_name);
-	    if (!callback(fdata.d_name[0 .. len].dup))
-		break;
-	}
-	closedir(h);
-    }
-}
 
-}
+

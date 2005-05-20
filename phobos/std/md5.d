@@ -36,6 +36,10 @@ module std.md5;
 
 import std.string;
 
+version(D_InlineAsm)
+    version(X86)
+	version = Asm86;
+
 /* MD5 context. */
 struct MD5_CTX
 {
@@ -69,12 +73,26 @@ struct MD5_CTX
     {
 	version (Asm86)
 	{
-	    asm
-	    {   naked			;
-		mov	ECX,EAX		;
-		mov	EAX,4[ESP]	;
-		rol	EAX,CL		;
-		ret	4		;
+	    version (GNU)
+	    {
+		asm
+		{
+		    naked ;
+		    mov ECX, n ;
+		    mov EAX, x ;
+		    rol EAX, CL ;
+		    ret ;
+		}
+	    }
+	    else
+	    {
+		asm
+		{   naked			;
+		    mov	ECX,EAX		;
+		    mov	EAX,4[ESP]	;
+		    rol	EAX,CL		;
+		    ret	4		;
+		}
 	    }
 	}
 	else

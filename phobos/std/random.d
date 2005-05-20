@@ -87,7 +87,7 @@ static this()
     {
 	QueryPerformanceCounter(&s);
     }
-    version(linux)
+    else version(linux)
     {
 	// time.h
 	// sys/time.h

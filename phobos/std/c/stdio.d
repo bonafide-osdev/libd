@@ -20,7 +20,17 @@ private import std.c.stdarg;
 
 extern (C):
 
-version (Win32)
+version (GNU)
+{
+    private import gcc.builtins;
+    private import gcc.config;
+    alias gcc.config.EOF EOF;
+    alias gcc.config.FOPEN_MAX FOPEN_MAX;
+    alias gcc.config.FILENAME_MAX FILENAME_MAX;
+    alias gcc.config.TMP_MAX TMP_MAX;
+    alias gcc.config.L_tmpnam L_tmpnam;
+}
+else version (Win32)
 {
     const int _NFILE = 60;
     const int BUFSIZ = 0x4000;
@@ -31,16 +41,6 @@ version (Win32)
     const int _SYS_OPEN = 20;
     const int SYS_OPEN = _SYS_OPEN;
     const wchar WEOF = 0xFFFF;
-}
-
-version (GNU) {
-    private import gcc.builtins;
-    private import gcc.config;
-    alias gcc.config.EOF EOF;
-    alias gcc.config.FOPEN_MAX FOPEN_MAX;
-    alias gcc.config.FILENAME_MAX FILENAME_MAX;
-    alias gcc.config.TMP_MAX TMP_MAX;
-    alias gcc.config.L_tmpnam L_tmpnam;
 }
 else version (linux)
 {
@@ -67,7 +67,7 @@ struct _iobuf
 	int	_bufsiz;
 	int	__tmpnum;
     }
-    version (linux)
+    else version (linux)
     {
 	char*	_read_ptr;
 	char*	_read_end;
@@ -115,7 +115,12 @@ enum
 
 version (Win32)
 {
-    FILE _iob[_NFILE];
+    version (GNU) {
+	private import gcc.mingwext;
+    } else {
+	FILE _iob[_NFILE];
+	void function() _fcloseallp;
+    }
 }
 
 version (Win32)
@@ -155,8 +160,7 @@ version (Win32)
     const FILE *stdaux = &_iob[3];
     const FILE *stdprn = &_iob[4];
 }
-
-version (GNU)
+else version (GNU)
 {
     const FILE * stdin = cast(FILE *) gcc.config.stdin;
     const FILE * stdout = cast(FILE *) gcc.config.stdout;
@@ -173,7 +177,11 @@ version (Win32)
 {
     const char[] _P_tmpdir = "\\";
     const wchar[] _wP_tmpdir = "\\";
-    const int L_tmpnam = _P_tmpdir.length + 12;
+    version (GNU) { }
+    else
+    {
+	const int L_tmpnam = _P_tmpdir.length + 12;
+    }
 }
 
 alias int fpos_t;
@@ -237,8 +245,7 @@ version (Win32)
     int  _snprintf(char *,size_t,char *,...);
     int  _vsnprintf(char *,size_t,char *,va_list);
 }
-
-version (GNU)
+else version (GNU)
 {
    alias gcc.config.ferror ferror;
    alias gcc.config.feof feof;
@@ -283,7 +290,7 @@ wchar_t *  fgetws(wchar_t *, int, FILE *);
 int  fputws(wchar_t *, FILE *);
 wchar_t *  _getws(wchar_t *);
 int  _putws(wchar_t *);
-//int  wprintf(wchar_t *, ...);
+int  wprintf(wchar_t *, ...);
 int  fwprintf(FILE *, wchar_t *, ...);
 int  vwprintf(wchar_t *, va_list);
 int  vfwprintf(FILE *, wchar_t *, va_list);

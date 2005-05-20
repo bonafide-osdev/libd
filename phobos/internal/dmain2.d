@@ -1,19 +1,13 @@
-
-/* NOTE: This file has been patched from the original DMD distribution to
-   work with the GDC compiler.
-
-   Modified by David Friedman, September 2004
-*/
+/*
+ * Placed into the Public Domain.
+ * written by Walter Bright
+ * www.digitalmars.com
+ */
 
 import object;
 import std.c.stdio;
 import std.c.stdlib;
 import std.string;
-version (GNU)
-{
-    private import gcc.config;
-    private import gcc.gcgcc;
-}
 
 extern (C) void _STI_monitor_staticctor();
 extern (C) void _STD_monitor_staticdtor();
@@ -37,20 +31,7 @@ int main(char[][] args);
  * function and catch any unhandled exceptions.
  */
 
-
-version (NoPhobosMain) {
-extern (C) int _d_rtl_start(int argc, char **argv)
-{
-  return true_main(argc, argv);
-}
-} else {
 extern (C) int main(int argc, char **argv)
-{
-  return true_main(argc, argv);
-}
-}
-
-private int true_main(int argc, char **argv)
 {
     char[] *am;
     char[][] args;
@@ -59,18 +40,7 @@ private int true_main(int argc, char **argv)
     int myesp;
     int myebx;
 
-    version (GNU)
-    {
-	_STI_monitor_staticctor();
-	_STI_critical_init();
-	gc_init();
-	am = cast(char[] *) malloc(argc * (char[]).sizeof);
-	version (GNU_MustGuessStackBottom) {
-	    setStackBottomGuess(&argv);
-	}
-	// %% else version (Win32?)
-    }
-    else version (linux)
+    version (linux)
     {
 	_STI_monitor_staticctor();
 	_STI_critical_init();
@@ -100,6 +70,8 @@ private int true_main(int argc, char **argv)
 	args = am[0 .. argc];
 
 	result = main(args);
+	_moduleDtor();
+	gc_term();
     }
     catch (Object o)
     {
@@ -108,15 +80,7 @@ private int true_main(int argc, char **argv)
 	exit(EXIT_FAILURE);
     }
 
-    _moduleDtor();
-    gc_term();
-    version (GNU)
-    {
-	free(am);
-	_STD_critical_term();
-	_STD_monitor_staticdtor();
-    }
-    else version (linux)
+    version (linux)
     {
 	free(am);
 	_STD_critical_term();

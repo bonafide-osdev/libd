@@ -231,7 +231,7 @@ class OutBuffer
 		psize *= 2;
 		p = cast(char *) alloca(psize);	// buffer too small, try again with larger size
 	    }
-	    version(GNU) {
+	    else version(GNU) {
 		count = vsnprintf(p,psize,f,args);
 		if (count == -1)
 		    psize *= 2;

@@ -1,3 +1,26 @@
+/*
+ *  Copyright (C) 2004 by Digital Mars, www.digitalmars.com
+ *  Written by Walter Bright
+ *
+ *  This software is provided 'as-is', without any express or implied
+ *  warranty. In no event will the authors be held liable for any damages
+ *  arising from the use of this software.
+ *
+ *  Permission is granted to anyone to use this software for any purpose,
+ *  including commercial applications, and to alter it and redistribute it
+ *  freely, in both source and binary form, subject to the following
+ *  restrictions:
+ *
+ *  o  The origin of this software must not be misrepresented; you must not
+ *     claim that you wrote the original software. If you use this software
+ *     in a product, an acknowledgment in the product documentation would be
+ *     appreciated but is not required.
+ *  o  Altered source versions must be plainly marked as such, and must not
+ *     be misrepresented as being the original software.
+ *  o  This notice may not be removed or altered from any source
+ *     distribution.
+ */
+
 
 import object;
 import std.string;
@@ -57,6 +80,31 @@ byte[] _d_arraycatn(uint size, uint n, ...)
 
     *cast(int *)&a = length;	// jam length
     //a.length = length;
+    return a;
+}
+
+bit[] _d_arraycatb(bit[] x, bit[] y)
+{   bit[] a;
+    uint a_length;
+    uint x_bytes;
+
+    if (!x.length)
+	return y;
+    if (!y.length)
+	return x;
+
+    a_length = x.length + y.length;
+    a = new bit[a_length];
+    x_bytes = (x.length + 7) >> 3;
+    memcpy(a.ptr, x.ptr, x_bytes);
+    if ((x.length & 7) == 0)
+	memcpy(cast(void*)a.ptr + x_bytes, y.ptr, (y.length + 7) >> 3);
+    else
+    {	uint x_length = x.length;
+	uint y_length = y.length;
+	for (uint i = 0; i < y_length; i++)
+	    a[x_length + i] = y[i];
+    }
     return a;
 }
 
@@ -132,3 +180,15 @@ body
 
     return ba;
 }
+
+bit[] _d_arraysetbit2(bit[] ba, bit value)
+{
+    //printf("_d_arraysetbit2(ba.ptr = %p, ba.length = %d, value = %d)\n", ba.ptr, ba.length, value);
+    size_t len = ba.length;
+    uint val = -cast(int)value;
+    memset(ba.ptr, val, len >> 3);
+    for (uint i = len & ~7; i < len; i++)
+	ba[i] = value;
+    return ba;
+}
+

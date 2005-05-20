@@ -1,4 +1,3 @@
-
 /*
  *  Copyright (C) 2004 by Digital Mars, www.digitalmars.com
  *  Written by Walter Bright
@@ -43,10 +42,16 @@ import std.string;
 import internal.gc.gcx;
 import std.outofmemory;
 import gcstats;
-//import std.math;
+//import std.thread;
 
+version=GCCLASS;
 
-GC* _gc;
+version (GCCLASS)
+    alias GC gc_t;
+else
+    alias GC* gc_t;
+
+gc_t _gc;
 
 void addRoot(void *p)		      { _gc.addRoot(p); }
 void removeRoot(void *p)	      { _gc.removeRoot(p); }
@@ -60,6 +65,29 @@ void disable()			      { _gc.disable(); }
 void enable()			      { _gc.enable(); }
 void getStats(out GCStats stats)      { _gc.getStats(stats); }
 
+void* getGCHandle()
+{
+    return cast(void*)_gc;
+}
+
+void setGCHandle(void* p)
+{
+    void* oldp = getGCHandle();
+    gc_t g = cast(gc_t)p;
+    if (g.gcversion != internal.gc.gcx.GCVERSION)
+	throw new Error("incompatible gc versions");
+
+    // Add our static data to the new gc
+    GC.scanStaticData(g);
+
+    _gc = g;
+//    return oldp;
+}
+
+void endGCHandle()
+{
+    GC.unscanStaticData(_gc);
+}
 
 extern (C)
 {
@@ -69,10 +97,21 @@ void _d_monitorrelease(Object h);
 
 void gc_init()
 {
-    _gc = cast(GC *) std.c.stdlib.calloc(1, GC.sizeof);
+    version (GCCLASS)
+    {	void* p;
+	ClassInfo ci = GC.classinfo;
+
+	p = std.c.stdlib.malloc(ci.init.length);
+	(cast(byte*)p)[0 .. ci.init.length] = ci.init[];
+	_gc = cast(GC)p;
+    }
+    else
+    {
+	_gc = cast(GC *) std.c.stdlib.calloc(1, GC.sizeof);
+    }
     _gc.initialize();
-    //_gc.setStackBottom(_atopsp);
-    _gc.scanStaticData();
+    GC.scanStaticData(_gc);
+    std.thread.Thread.thread_init();
 }
 
 void gc_term()
@@ -315,18 +354,24 @@ void _d_callfinalizer(void *p)
 	{
 	    ClassInfo c = **pc;
 
-	    do
+	    try
 	    {
-		if (c.destructor)
+		do
 		{
-		    fp_t fp = cast(fp_t)c.destructor;
-		    (*fp)(cast(Object)p);		// call destructor
-		}
-		c = c.base;
-	    } while (c);
-	    if ((cast(void**)p)[1])	// if monitor is not null
-		_d_monitorrelease(cast(Object)p);
-	    *pc = null;			// zero vptr
+		    if (c.destructor)
+		    {
+			fp_t fp = cast(fp_t)c.destructor;
+			(*fp)(cast(Object)p);		// call destructor
+		    }
+		    c = c.base;
+		} while (c);
+		if ((cast(void**)p)[1])	// if monitor is not null
+		    _d_monitorrelease(cast(Object)p);
+	    }
+	    finally
+	    {
+		*pc = null;			// zero vptr
+	    }
 	}
     }
 }
@@ -458,6 +503,37 @@ Array _d_arrayappend(Array *px, byte[] y, uint size)
     return *px;
 }
 
+extern (C)
+Array _d_arrayappendb(Array *px, bit[] y)
+{
+
+    uint cap = _gc.capacity(px.data);
+    uint length = px.length;
+    uint newlength = length + y.length;
+    uint newsize = (newlength + 7) / 8;
+    if (newsize > cap)
+    {	void* newdata;
+
+	//newdata = _gc.malloc(newlength * size);
+	newdata = _gc.malloc(newCapacity(newsize, 1));
+	memcpy(newdata, px.data, (length + 7) / 8);
+	px.data = cast(byte*)newdata;
+    }
+    px.length = newlength;
+    if ((length & 7) == 0)
+	// byte aligned, straightforward copy
+	memcpy(px.data + length / 8, y, (y.length + 7) / 8);
+    else
+    {	bit* x = cast(bit*)px.data;
+
+	for (size_t u = 0; u < y.length; u++)
+	{
+	    x[length + u] = y[u];
+	}
+    }
+    return *px;
+}
+
 
 uint newCapacity(uint newlength, uint size)
 {
@@ -521,22 +597,20 @@ uint newCapacity(uint newlength, uint size)
 extern (C)
 byte[] _d_arrayappendc(inout byte[] x, in uint size, ...)
 {
-    uint cap = _gc.capacity(x);
-    uint length = x.length;
-    uint newlength = length + 1;
+    size_t cap = _gc.capacity(x);
+    size_t length = x.length;
+    size_t newlength = length + 1;
     if (newlength * size > cap)
     {   byte* newdata;
 
 	//printf("_d_arrayappendc(%d, %d)\n", size, newlength);
-
 	newdata = cast(byte *)_gc.malloc(newCapacity(newlength, size));
-
 	memcpy(newdata, x, length * size);
 	(cast(void **)(&x))[1] = newdata;
     }
     byte *argp = cast(byte *)(&size + 1);
 
-    *cast(int *)&x = newlength;
+    *cast(size_t *)&x = newlength;
     version (LittleEndian) {
 	(cast(byte *)x)[length * size .. newlength * size] = argp[0 .. size];
     } else {
@@ -567,7 +641,6 @@ byte[] _d_arrayappendc(inout byte[] x, in uint size, ...)
     memcpy(&a[x.length * size], argp, size);
     //printf("a[0] = %llx\n", *cast(long *)&a[0]);
     *cast(int *)&a = length;	// jam length
-
     //printf("a[0] = %llx\n", *cast(long *)&a[0]);
     x = a;
     return a;
@@ -575,3 +648,17 @@ byte[] _d_arrayappendc(inout byte[] x, in uint size, ...)
 }
 
 
+extern (C)
+bit[] _d_arrayappendcb(inout bit[] x, bit b)
+{
+    if (x.length & 7)
+    {
+	*cast(size_t *)&x = x.length + 1;
+    }
+    else
+    {
+	x.length = x.length + 1;
+    }
+    x[x.length - 1] = b;
+    return x;
+}

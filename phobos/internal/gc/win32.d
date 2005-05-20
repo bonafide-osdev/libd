@@ -86,6 +86,26 @@ void *os_query_stackBottom()
  * Determine base address and size of static data segment.
  */
 
+version (GNU)
+{
+// This is MinGW specific
+extern (C)
+{
+    // TODO: skip the .rdata between .data and .bss?
+    extern int _data_start__;
+    extern int _bss_end__;
+}
+
+void os_query_staticdataseg(void **base, uint *nbytes)
+{
+    *base = cast(void *)&_data_start__;
+    *nbytes = cast(uint)(cast(char *)&_bss_end__ - cast(char *)&_data_start__);
+}
+
+}
+else
+{
+    
 extern (C)
 {
     extern int _xi_a;	// &_xi_a just happens to be start of data segment
@@ -99,6 +119,7 @@ void os_query_staticdataseg(void **base, uint *nbytes)
     *nbytes = cast(uint)(cast(char *)&_end - cast(char *)&_xi_a);
 }
 
+}
 /++++
 
 void os_query_staticdataseg(void **base, uint *nbytes)

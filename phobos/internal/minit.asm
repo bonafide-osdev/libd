@@ -14,6 +14,9 @@ else
   DATAGRP      EQU     DGROUP
 endif
 
+public _nullext
+_nullext	equ 0
+
 	extrn	_moduleinfo_array:near
 
 ; These segments bracket FM, which contains the list of ModuleInfo pointers
