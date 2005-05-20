@@ -78,16 +78,8 @@ module std.recls;
 
 import std.string;
 
-version (linux)
-{
-    private import std.c.time;
-    private import std.c.linux.linux;
-}
-else version (GNU)
-{
-    version (Unix)
-	private import std.c.unix;
-}
+private import std.c.time;
+private import std.c.bfos.bfos;
 
 ////////////////////////////////////////////////////////////////////////////////
 // Public types

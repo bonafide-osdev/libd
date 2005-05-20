@@ -10,23 +10,10 @@
 
 module std.random;
 
+private import std.c.bfos.bfos;
+
 // Segments of the code in this file Copyright (c) 1997 by Rick Booth
 // From "Inner Loops" by Rick Booth, Addison-Wesley
-
-version (Win32)
-{
-    extern(Windows) int QueryPerformanceCounter(ulong *count);
-}
-
-else version (linux)
-{
-    private import std.c.linux.linux;
-}
-else version (GNU)
-{
-    // TODO
-    private import std.c.unix;
-}
 
 /* ===================== Random ========================= */
 
@@ -83,42 +70,7 @@ static this()
 {
     ulong s;
 
-    version(Win32)
-    {
-	QueryPerformanceCounter(&s);
-    }
-    else version(linux)
-    {
-	// time.h
-	// sys/time.h
-
-	timeval tv;
-
-	if (gettimeofday(&tv, null))
-	{   // Some error happened - try time() instead
-	    s = time(null);
-	}
-	else
-	{
-	    s = (cast(long)tv.tv_sec << 32) + tv.tv_usec;
-	}
-    }
-    else version(GNU)
-    {
-	// time.h
-	// sys/time.h
-
-	timeval tv;
-
-	if (gettimeofday(&tv, null))
-	{   // Some error happened - try time() instead
-	    s = time(null);
-	}
-	else
-	{
-	    s = (cast(long)tv.tv_sec << 32) + tv.tv_usec;
-	}
-    }
+    s = time(null);
     rand_seed(cast(uint) s, cast(uint)(s >> 32));
 }
 

@@ -15,6 +15,9 @@ lock initial_lock = 0;
 
 alias ThreadNum thread_num;
 alias void* (thread_func)();
+
+alias int off_t;
+
 extern(C)
 {
 	int __errno;
@@ -34,4 +37,5 @@ extern(C)
 	void release_lock(lock * l);
 	uint create_thread(thread_func func, size_t stack_size, char * format, ...);
 	void exit_thread();
+	ulong time(ulong *timer);
 } 
