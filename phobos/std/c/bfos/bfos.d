@@ -11,10 +11,9 @@ struct mimetype_t {
 };
 
 alias uint lock;
-lock initial_lock = 0;
 
 alias ThreadNum thread_num;
-alias void* (thread_func)();
+extern(C) {alias static void* (*thread_func)(void *);}
 
 alias int off_t;
 
@@ -31,11 +30,10 @@ extern(C)
         void * shared_data, size_t shared_size);
 	void set_ipc_name(char * name);
 	thread_num find_ipc_name(char * name);
-	// grab_lock(&foo)
 	void grab_lock(lock * l);
-	// release_lock(&foo)
 	void release_lock(lock * l);
 	uint create_thread(thread_func func, size_t stack_size, char * format, ...);
 	void exit_thread();
+	thread_num who_am_i();
 	ulong time(ulong *timer);
 } 
