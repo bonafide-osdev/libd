@@ -1,6 +1,6 @@
 /**
- * What druntime uses of our libc's sys/os.h, for D. This is ours, not
- * druntime's.
+ * What druntime and D programs use of our libc's sys/os.h (os.ipc has the
+ * messages). This is ours, not druntime's.
  */
 module core.sys.bfos.os;
 
@@ -16,6 +16,7 @@ struct cap_id
 cap_id thread_selfid(); /// the calling thread's cap
 bool yield();
 bool get_time(ulong* time); /// in 100ths of a second
+void set_description(const char* description);
 
 /// The top of the main thread's stack (cstart.c)
 extern __gshared void* tos_addr;

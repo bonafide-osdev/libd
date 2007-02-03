@@ -9,7 +9,8 @@ BFOS_CODE = \
 	bfos/core/sys/bfos/os.d \
 	bfos/core/sys/bfos/time.d \
 	bfos/core/thread/osthread.d \
-	bfos/gcc/sections/bfos.d
+	bfos/gcc/sections/bfos.d \
+	bfos/os/ipc.d
 
 # (these only have declarations, and what they declare isn't all in our libc)
 NOT_BUILT = druntime/core/cpuid.d druntime/core/stdc/signal.d \
