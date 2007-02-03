@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 /**
  * The mutex module provides a primitive for maintaining mutually exclusive
  * access.
@@ -30,6 +31,10 @@ else version (Posix)
         PTHREAD_MUTEX_RECURSIVE, pthread_mutex_trylock, pthread_mutex_unlock, pthread_mutexattr_destroy,
         pthread_mutexattr_init, pthread_mutexattr_settype;
     import core.sys.posix.sys.types : pthread_mutex_t, pthread_mutexattr_t;
+}
+else version (BFOS)
+{
+    import core.sys.bfos.mutex : RecursiveMutex;
 }
 else
 {
@@ -189,6 +194,10 @@ class Mutex :
         {
             EnterCriticalSection(&self.m_hndl);
         }
+        else version (BFOS)
+        {
+            self.m_hndl.lock();
+        }
         else version (Posix)
         {
             if (pthread_mutex_lock(&self.m_hndl) == 0)
@@ -227,6 +236,10 @@ class Mutex :
         version (Windows)
         {
             LeaveCriticalSection(&self.m_hndl);
+        }
+        else version (BFOS)
+        {
+            self.m_hndl.unlock();
         }
         else version (Posix)
         {
@@ -271,6 +284,10 @@ class Mutex :
         {
             return TryEnterCriticalSection(&self.m_hndl) != 0;
         }
+        else version (BFOS)
+        {
+            return self.m_hndl.tryLock();
+        }
         else version (Posix)
         {
             return pthread_mutex_trylock(&self.m_hndl) == 0;
@@ -282,6 +299,10 @@ private:
     version (Windows)
     {
         CRITICAL_SECTION    m_hndl;
+    }
+    else version (BFOS)
+    {
+        RecursiveMutex      m_hndl;
     }
     else version (Posix)
     {

@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 /**
  This module contains utility functions to help the implementation of the runtime hook
 
@@ -28,6 +29,7 @@ ulong accumulatePure(string file, int line, string funcname, string name, ulong 
         import core.internal.traits : externDFunc;
 
         alias accumulate = externDFunc!("rt.profilegc.accumulate", void function(string file, uint line, string funcname, string type, ulong sz) @nogc nothrow);
+        version (BFOS) {} else // (its log needs files)
         accumulate(file, line, funcname, name, size);
         return size;
     }

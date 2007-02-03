@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 /**
  * This is a public domain version of qsort.d.  All it does is call C's
  * qsort().
@@ -139,6 +140,9 @@ else
 {
     import core.stdc.stdlib : qsort;
 
+    version (BFOS) // (no thread-local variables yet: there's only one thread)
+            private __gshared TypeInfo tiglobal;
+    else
     private TypeInfo tiglobal;
 
     extern (C) void[] _adSort(return scope void[] a, TypeInfo ti)

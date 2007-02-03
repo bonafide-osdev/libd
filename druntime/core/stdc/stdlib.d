@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 /**
  * D header file for C99.
  *
@@ -102,6 +103,7 @@ else version (CRuntime_Musl) enum RAND_MAX = 0x7fffffff;
 else version (CRuntime_Newlib) enum RAND_MAX = 0x7fffffff;
 else version (CRuntime_UClibc) enum RAND_MAX = 0x7fffffff;
 else version (WASI) enum RAND_MAX = 0x7fffffff;
+else version (BFOS) enum RAND_MAX = 0x7fff;
 else static assert( false, "Unsupported platform" );
 
 ///

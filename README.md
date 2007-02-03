@@ -30,3 +30,20 @@ The files were first committed exactly as they are in GCC, in "Import the D
 runtime from GCC 16.2.0". So this shows every change that we've made to them:
 
     git diff $(git log --format=%h --grep='^Import the D runtime from GCC') -- druntime
+
+Each of those files says so on its first line. Most of the changes are
+`version (BFOS)` parts beside the ones for other systems.
+
+`bfos/` is ours: the modules that druntime has a different version of for each
+system (threads, the clock, where a program's data is), and D's view of our
+libc's headers where ours aren't like other systems'.
+
+## What doesn't work yet
+
+- Only the main thread can use D. So thread-local variables are shared, and
+  the link script refuses a program's own: make them `__gshared` (a D module's
+  variables are thread-local unless they say otherwise).
+- There are no backtraces, and no shared libraries.
+- There's no Phobos (`std`).
+
+A D program's Makefile includes `$(BUILD_HELPERS)/Makefile.user-d`.

@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 /**
 BlkInfo thread-local cache. Used for array appending in the conservative GC to avoid the lock when possible.
 
@@ -19,6 +20,9 @@ alias BlkAttr = GC.BlkAttr;
 private enum N_CACHE_BLOCKS = 8;
 
 // note this is TLS, so no need to sync.
+version (BFOS) // (no thread-local variables yet: there's only one thread)
+    __gshared BlkInfo *__blkcache_storage;
+else
 BlkInfo *__blkcache_storage;
 
 static if (N_CACHE_BLOCKS == 1)
@@ -37,6 +41,9 @@ else
     {
         int __nextRndNum = 0;
     }
+    version (BFOS) // (no thread-local variables yet: there's only one thread)
+            __gshared int __nextBlkIdx;
+    else
     int __nextBlkIdx;
 }
 

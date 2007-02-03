@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 /**
  * The threadbase module provides OS-independent code
  * for thread storage and management.
@@ -343,6 +344,9 @@ class ThreadBase
         //       completed.  See thread_suspendAll for more information
         //       on why this might occur.
         version (GNU) pragma(inline, false);
+        version (BFOS)
+            return (() @trusted => sm_this)(); // (__gshared)
+        else
         return sm_this;
     }
 
@@ -464,6 +468,9 @@ package:
     //
     // Local storage
     //
+    version (BFOS) // (no thread-local variables yet: there's only one thread)
+        __gshared ThreadBase sm_this;
+    else
     static ThreadBase       sm_this;
 
 

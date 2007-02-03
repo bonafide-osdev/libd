@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 module core.internal.abort;
 
 /*
@@ -39,6 +40,15 @@ void abort(scope string msg, scope string filename = __FILE__, size_t line = __L
                 assert(s.length <= uint.max);
                 WriteFile(h, s.ptr, cast(uint)s.length, null, null);
             }
+        }
+    }
+    else version (BFOS)
+    {
+        import core.stdc.stdio : fwrite, stderr;
+        static void writeStr(scope const(char)[][] m...) @nogc nothrow @trusted
+        {
+            foreach (s; m)
+                fwrite(s.ptr, 1, s.length, stderr);
         }
     }
     else

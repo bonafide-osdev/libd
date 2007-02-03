@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 /**
  * This module provides an interface to the garbage collector used by
  * applications written in the D programming language. It allows the
@@ -223,6 +224,8 @@ private extern (C) void _initialize() @system
         GetSystemInfo(&si);
         (cast() pageSize) = cast(size_t) si.dwPageSize;
     }
+    else version (BFOS)
+        (cast() pageSize) = 4096;
     else
         static assert(false, __FUNCTION__ ~ " is not implemented on this platform");
 }

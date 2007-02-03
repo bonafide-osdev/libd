@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 /**
  * D header file for C99.
  *
@@ -30,6 +31,11 @@ version (Windows)
     alias wchar_t = wchar;
 }
 else version (Posix)
+{
+    ///
+    alias wchar_t = dchar;
+}
+else version (BFOS)
 {
     ///
     alias wchar_t = dchar;

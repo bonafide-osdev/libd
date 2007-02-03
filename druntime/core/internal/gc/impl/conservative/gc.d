@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 /**
  * Contains the garbage collector implementation.
  *
@@ -29,6 +30,7 @@ module core.internal.gc.impl.conservative.gc;
 //debug = VALGRIND;             // Valgrind memcheck integration
 
 /***************************************************/
+version (BFOS) {} else       // (which needs threads)
 version = COLLECT_PARALLEL;  // parallel scanning
 version (Posix)
     version = COLLECT_FORK;
@@ -82,6 +84,9 @@ __gshared long extendTime;
 __gshared long otherTime;
 __gshared long lockTime;
 
+version (BFOS) // (no thread-local variables yet: there's only one thread)
+    __gshared ulong bytesAllocated;
+else
 ulong bytesAllocated;   // thread local counter
 
 private
@@ -158,6 +163,9 @@ class ConservativeGC : GC
     Gcx *gcx;                   // implementation
 
     static gcLock = shared(AlignedSpinLock)(SpinLock.Contention.brief);
+    version (BFOS) // (no thread-local variables yet: there's only one thread)
+        __gshared bool _inFinalizer;
+    else
     static bool _inFinalizer;
     __gshared bool isPrecise = false;
 
@@ -168,7 +176,7 @@ class ConservativeGC : GC
      */
     static void lockNR() @safe @nogc nothrow
     {
-        if (_inFinalizer)
+        if ((() @trusted => _inFinalizer)()) // (__gshared on BFOS)
             onInvalidMemoryOperationError();
         gcLock.lock();
     }
@@ -1312,7 +1320,7 @@ class ConservativeGC : GC
 
     bool inFinalizer() nothrow @nogc
     {
-        return _inFinalizer;
+        return (() @trusted => _inFinalizer)(); // (__gshared on BFOS)
     }
 
 

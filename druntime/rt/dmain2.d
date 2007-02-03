@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 /**
  * Contains druntime startup and shutdown routines.
  *
@@ -42,10 +43,18 @@ version (Windows)
 else version (Posix)
 {
     import core.stdc.string : strlen;
+    version = PosixArgs;
+}
+else version (BFOS)
+{
+    import core.stdc.string : strlen;
+    version = PosixArgs;
 }
 
 version (DigitalMars) version (AArch64)
     version = UseMalloc;   // cuz alloca() is not implemented yet
+version (BFOS)
+    version = UseMalloc;   // (alloca is a builtin, and we build with -fno-builtin)
 
 // not sure why we can't define this in one place, but this is to keep this
 // module from importing core.runtime.
@@ -324,7 +333,7 @@ extern (C) int _d_run_main(int argc, char** argv, MainFunc mainFunc)
         wargs = null;
         wargc = 0;
     }
-    else version (Posix)
+    else version (PosixArgs)
     {
         // Allocate args[] on the stack
         version (UseMalloc)

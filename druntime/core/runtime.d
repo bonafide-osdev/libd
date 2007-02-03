@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 /**
  * The runtime module exposes information specific to the D runtime code.
  *
@@ -22,7 +23,13 @@ else version (TVOS)
 else version (WatchOS)
     version = Darwin;
 
-version (GNU)
+version (BFOS)
+{
+    // No backtraces: a program can't read its own symbols
+    private enum hasExecinfo = false;
+    version = LibBacktrace_TraceHandler;
+}
+else version (GNU)
 {
     import gcc.backtrace;
     // This shouldn't be necessary but ensure that code doesn't get mixed

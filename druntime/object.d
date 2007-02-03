@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 /**
  * $(SCRIPT inhibitQuickIndex = 1;)
  * $(DIVC quickindex,
@@ -2060,6 +2061,9 @@ class TypeInfo_Struct : TypeInfo
             return null;
 
         const key = cast(const void*) this; // faster lookup than TypeInfo_Struct, at the cost of potential duplicates per binary
+        version (BFOS) // (no thread-local variables yet: there's only one thread)
+                    __gshared string[typeof(key)] demangledNamesCache;
+        else
         static string[typeof(key)] demangledNamesCache; // per thread
 
         // not nothrow:

@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 // GNU D Compiler exception personality routines.
 // Copyright (C) 2011-2026 Free Software Foundation, Inc.
 
@@ -174,10 +175,16 @@ struct ExceptionHeader
     ExceptionHeader* next;
 
     // Thread local stack of chained exceptions.
+    version (BFOS) // (no thread-local variables yet: there's only one thread)
+        __gshared ExceptionHeader* stack;
+    else
     static ExceptionHeader* stack;
 
     // Pre-allocate storage for 1 instance per thread.
     // Use calloc/free for multiple exceptions in flight.
+    version (BFOS) // (no thread-local variables yet: there's only one thread)
+        __gshared ExceptionHeader ehstorage;
+    else
     static ExceptionHeader ehstorage;
 
     /**
@@ -401,6 +408,9 @@ private void terminate(string msg, uint line) @nogc
     import core.stdc.stdio;
     import core.stdc.stdlib;
 
+    version (BFOS) // (no thread-local variables yet: there's only one thread)
+        __gshared bool terminating;
+    else
     static bool terminating;
     if (terminating)
     {

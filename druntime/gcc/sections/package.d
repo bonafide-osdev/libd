@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 // Run-time support for retrieving platform-specific sections.
 // Copyright (C) 2019-2026 Free Software Foundation, Inc.
 
@@ -32,6 +33,7 @@ version (DragonFlyBSD)    version = SectionsElf;
 version (Solaris)         version = SectionsElf;
 version (OSX)             version = SectionsMacho;
 version (Windows)         version = SectionsPeCoff;
+version (BFOS)            version = SectionsBfos;
 
 version (SectionsElf)
     public import gcc.sections.elf;
@@ -39,6 +41,8 @@ else version (SectionsMacho)
     public import gcc.sections.macho;
 else version (SectionsPeCoff)
     public import gcc.sections.pecoff;
+else version (SectionsBfos)
+    public import gcc.sections.bfos;
 else
     static assert(0, "unimplemented");
 

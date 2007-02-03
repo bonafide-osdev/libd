@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 /**
  * The thread module provides support for thread creation and management.
  *
@@ -12,9 +13,11 @@
 module core.thread;
 
 public import core.time;
+version (BFOS) {} else // (not ported)
 public import core.thread.fiber;
 public import core.thread.osthread;
 public import core.thread.threadbase;
+version (BFOS) {} else // (Thread has no start())
 public import core.thread.threadgroup;
 public import core.thread.types;
 public import core.thread.context;

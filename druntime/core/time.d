@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 //Written in the D programming language
 
 /++
@@ -86,6 +87,10 @@ else version (Darwin)
 {
     import core.sys.posix.sys.time : gettimeofday, timeval;
     import core.sys.posix.time : timespec;
+}
+else version (BFOS)
+{
+    import core.sys.bfos.time : bfosTicks, bfosTicksPerSecond;
 }
 else version (Posix)
 {
@@ -266,6 +271,13 @@ version (CoreDdoc) enum ClockType
     uptimePrecise = 10,
 }
 else version (Windows) enum ClockType
+{
+    normal = 0,
+    coarse = 2,
+    precise = 3,
+    second = 6,
+}
+else version (BFOS) enum ClockType
 {
     normal = 0,
     coarse = 2,
@@ -2132,6 +2144,11 @@ struct MonoTimeImpl(ClockType clockType)
     {
         enum clockArg = _posixClock(clockType);
     }
+    else version (BFOS)
+    {
+        static assert(clockType != ClockType.second, "ClockType." ~ _clockName ~
+                      " is not supported by MonoTimeImpl on this system.");
+    }
     else
         static assert(0, "Unsupported platform");
 
@@ -2179,6 +2196,8 @@ struct MonoTimeImpl(ClockType clockType)
         }
         else version (Darwin)
             return MonoTimeImpl(mach_absolute_time());
+        else version (BFOS)
+            return MonoTimeImpl(bfosTicks());
         else version (Posix)
         {
             timespec ts = void;
@@ -2592,6 +2611,10 @@ extern(C) void _d_initMonoTime() @nogc nothrow
             }
         }
     }
+    else version (BFOS)
+    {
+        tps[] = bfosTicksPerSecond;
+    }
     else
         static assert(0, "Unsupported platform");
 }
@@ -2870,6 +2893,10 @@ deprecated:
         else version (Darwin)
         {
             ticksPerSec = machTicksPerSecond();
+        }
+        else version (BFOS)
+        {
+            ticksPerSec = bfosTicksPerSecond;
         }
         else version (Posix)
         {
@@ -3422,6 +3449,10 @@ deprecated:
             ulong ticks = void;
             QueryPerformanceCounter(cast(long*)&ticks);
             return TickDuration(ticks);
+        }
+        else version (BFOS)
+        {
+            return TickDuration(bfosTicks());
         }
         else version (Darwin)
         {

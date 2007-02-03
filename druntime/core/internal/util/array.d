@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 /**
  * Array utilities.
  *
@@ -14,6 +15,9 @@ import core.stdc.stdint : uintptr_t;
 
 
 // TLS storage shared for all error messages.
+version (BFOS) // (no thread-local variables yet: there's only one thread)
+    private __gshared align(2 * size_t.sizeof) char[256] _store;
+else
 private align(2 * size_t.sizeof) char[256] _store;
 
 private char[] errorMessage(Args...)(scope const(char*) format,

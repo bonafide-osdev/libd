@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 /**
  * Contains the implementation for object monitors.
  *
@@ -23,6 +24,10 @@ else version (Posix)
         PTHREAD_MUTEX_RECURSIVE, pthread_mutex_unlock, pthread_mutexattr_destroy, pthread_mutexattr_init,
         pthread_mutexattr_settype;
     import core.sys.posix.sys.types : pthread_mutex_t, pthread_mutexattr_t;
+}
+else version (BFOS)
+{
+    import core.sys.bfos.mutex : RecursiveMutex;
 }
 else
 {
@@ -198,6 +203,30 @@ version (Windows)
     alias destroyMutex = DeleteCriticalSection;
     alias lockMutex = EnterCriticalSection;
     alias unlockMutex = LeaveCriticalSection;
+}
+else version (BFOS)
+{
+@nogc:
+    alias Mutex = RecursiveMutex;
+
+    void initMutex(Mutex* mtx)
+    {
+        *mtx = Mutex.init;
+    }
+
+    void destroyMutex(Mutex* mtx)
+    {
+    }
+
+    void lockMutex(Mutex* mtx)
+    {
+        mtx.lock();
+    }
+
+    void unlockMutex(Mutex* mtx)
+    {
+        mtx.unlock();
+    }
 }
 else version (Posix)
 {

@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 /**
  * This module provides types and constants used in thread package.
  *
@@ -17,6 +18,9 @@ module core.thread.types;
  */
 version (Windows)
     alias ThreadID = uint;
+else
+version (BFOS)
+    alias ThreadID = uint; // its cap
 else
 version (Posix)
 {

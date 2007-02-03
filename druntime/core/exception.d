@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 /**
     The exception module defines all system-level exceptions and provides a
     mechanism to alter system-level error handling.
@@ -969,6 +970,9 @@ extern (C)
 }
 
 // TLS storage shared for all errors, chaining might create circular reference
+version (BFOS) // (no thread-local variables yet: there's only one thread)
+    private __gshared align(2 * size_t.sizeof) void[256] _store;
+else
 private align(2 * size_t.sizeof) void[256] _store;
 
 // only Errors for now as those are rarely chained

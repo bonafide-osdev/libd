@@ -1,0 +1,8 @@
+# The template D programs include (as Makefile.user-d): lib's, with the D
+# runtime and its link script
+ALL_OBJS += $(STAGING)/lib/libd.a
+LDOPTS += $(STAGING)/lib/libd.a
+DFLAGS += -I$(STAGING)/include/d
+LINK_SCRIPT = $(BUILD_HELPERS)/elf-d.ld
+
+include $(BUILD_HELPERS)/Makefile.user

@@ -1,3 +1,4 @@
+// Made from GCC's config.d.in for BFOS: see libd's README.md
 // GNU D Compiler configure constants.
 // Copyright (C) 2015-2026 Free Software Foundation, Inc.
 
@@ -23,7 +24,7 @@
 module gcc.config;
 
 // Does platform define __ARM_EABI_UNWINDER__
-enum GNU_ARM_EABI_Unwinder = @DCFG_ARM_EABI_UNWINDER@;
+enum GNU_ARM_EABI_Unwinder = false;
 
 // Map from thread model to thread interface.
 enum ThreadModel
@@ -33,22 +34,22 @@ enum ThreadModel
     Win32,
 }
 
-enum ThreadModel GNU_Thread_Model = ThreadModel.@DCFG_THREAD_MODEL@;
+enum ThreadModel GNU_Thread_Model = ThreadModel.Single;
 
 // Whether struct dl_phdr_info has dlpi_tls_modid member.
-enum OS_Have_Dlpi_Tls_Modid = @DCFG_DLPI_TLS_MODID@;
+enum OS_Have_Dlpi_Tls_Modid = false;
 
 // Whether target has support for builtin atomics.
-enum GNU_Have_Atomics = @DCFG_HAVE_ATOMIC_BUILTINS@;
+enum GNU_Have_Atomics = true;
 
 // Whether target has support for 64-bit builtin atomics.
-enum GNU_Have_64Bit_Atomics = @DCFG_HAVE_64BIT_ATOMICS@;
+enum GNU_Have_64Bit_Atomics = true;
 
 // Do we have libatomic available
-enum GNU_Have_LibAtomic = @DCFG_HAVE_LIBATOMIC@;
+enum GNU_Have_LibAtomic = false;
 
 // Do we have qsort_r function
-enum Have_Qsort_R = @DCFG_HAVE_QSORT_R@;
+enum Have_Qsort_R = false;
 
 // Whether libphobos been configured with --enable-cet.
-enum GNU_Enable_CET = @DCFG_ENABLE_CET@;
+enum GNU_Enable_CET = false;
