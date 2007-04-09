@@ -27,9 +27,12 @@ else version (TVOS)
 else version (WatchOS)
     version = Darwin;
 
+version (CRuntime_Newlib) version = Newlib;
+version (BFOS) version = Newlib; // (gdc doesn't let us set CRuntime_Newlib)
+
 version (CRuntime_Glibc)
     version = AlignedAllocSupported;
-else version (CRuntime_Newlib)
+else version (Newlib)
     version = AlignedAllocSupported;
 else {}
 
@@ -100,10 +103,9 @@ else version (DragonFlyBSD) enum RAND_MAX = 0x7fffffff;
 else version (Solaris) enum RAND_MAX = 0x7fff;
 else version (CRuntime_Bionic) enum RAND_MAX = 0x7fffffff;
 else version (CRuntime_Musl) enum RAND_MAX = 0x7fffffff;
-else version (CRuntime_Newlib) enum RAND_MAX = 0x7fffffff;
+else version (Newlib) enum RAND_MAX = 0x7fffffff;
 else version (CRuntime_UClibc) enum RAND_MAX = 0x7fffffff;
 else version (WASI) enum RAND_MAX = 0x7fffffff;
-else version (BFOS) enum RAND_MAX = 0x7fff;
 else static assert( false, "Unsupported platform" );
 
 ///

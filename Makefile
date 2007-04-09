@@ -1,9 +1,6 @@
 # The D runtime: GCC's druntime with our changes (druntime/), and the parts of
 # it that are for BFOS (bfos/). README.md says where it all came from.
 BFOS_CODE = \
-	bfos/core/stdc/ctype.d \
-	bfos/core/stdc/errno.d \
-	bfos/core/stdc/stdio.d \
 	bfos/core/stdc/time.d \
 	bfos/core/sys/bfos/mutex.d \
 	bfos/core/sys/bfos/os.d \
@@ -15,9 +12,7 @@ BFOS_CODE = \
 # (these only have declarations, and what they declare isn't all in our libc)
 NOT_BUILT = druntime/core/cpuid.d druntime/core/stdc/signal.d \
 	druntime/core/stdc/wchar_.d druntime/core/internal/attributes.d \
-	druntime/gcc/attributes.d \
-	druntime/core/stdc/ctype.d druntime/core/stdc/errno.d \
-	druntime/core/stdc/stdio.d
+	druntime/gcc/attributes.d
 
 D_CODE = $(BFOS_CODE) $(filter-out $(NOT_BUILT),$(sort \
 	$(wildcard $(addprefix druntime/,*.d */*.d */*/*.d */*/*/*.d */*/*/*/*.d */*/*/*/*/*.d))))

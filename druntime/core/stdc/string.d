@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 /**
  * D header file for C99.
  *
@@ -24,6 +25,9 @@ else version (WatchOS)
     version = Darwin;
 
 // Those libs don't expose the mandated C interface
+version (CRuntime_Newlib) version = Newlib;
+version (BFOS) version = Newlib; // (gdc doesn't let us set CRuntime_Newlib)
+
 version (CRuntime_Glibc)
     version = ReturnStrerrorR;
 else version (CRuntime_UClibc)
@@ -74,7 +78,7 @@ version (ReturnStrerrorR)
     const(char)* strerror_r(int errnum, return scope char* buf, size_t buflen);
 }
 // This one is
-else version (CRuntime_Newlib)
+else version (Newlib)
 {
     ///
     pragma(mangle, "__xpg_strerror_r")

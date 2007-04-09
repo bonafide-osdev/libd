@@ -26,17 +26,20 @@ Only the files that we need are here.
 
 ## What we changed
 
-The files were first committed exactly as they are in GCC, in "Import the D
-runtime from GCC 16.2.0". So this shows every change that we've made to them:
+Every file was first committed exactly as it is in GCC, in a commit called "Import
+(more of) the D runtime from GCC 16.2.0". So this shows what we've changed in one:
 
-    git diff $(git log --format=%h --grep='^Import the D runtime from GCC') -- druntime
+    git diff $(git log --format=%h --diff-filter=A -- FILE) -- FILE
 
-Each of those files says so on its first line. Most of the changes are
+Each file that we've changed says so on its first line. Most of the changes are
 `version (BFOS)` parts beside the ones for other systems.
 
 `bfos/` is ours: the modules that druntime has a different version of for each
-system (threads, the clock, where a program's data is), and D's view of our
-libc's headers where ours aren't like other systems'.
+system (threads, the clock, where a program's data is).
+
+Our libc is newlib, which druntime knows about (`version (CRuntime_Newlib)`), but
+gdc doesn't let us set that version. So the files with parts for it have a
+`Newlib` version instead, which BFOS sets.
 
 ## What doesn't work yet
 

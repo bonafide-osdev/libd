@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 /**
  * D header file for C99.
  *
@@ -25,6 +26,9 @@ public import core.stdc.stdint;  // for WCHAR_MIN, WCHAR_MAX
 extern (C):
 nothrow:
 @nogc:
+
+version (CRuntime_Newlib) version = Newlib;
+version (BFOS) version = Newlib; // (gdc doesn't let us set CRuntime_Newlib)
 
 version (CRuntime_Glibc)
 {
@@ -106,7 +110,7 @@ else version (Solaris)
     ///
     alias mbstate_t = __mbstate_t;
 }
-else version (CRuntime_Newlib)
+else version (Newlib)
 {
     ///
     struct mbstate_t

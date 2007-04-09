@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 /**
  * D header file for C99 <stdio.h>
  *
@@ -23,6 +24,9 @@ else version (TVOS)
     version = Darwin;
 else version (WatchOS)
     version = Darwin;
+
+version (CRuntime_Newlib) version = Newlib;
+version (BFOS) version = Newlib; // (gdc doesn't let us set CRuntime_Newlib)
 
 private
 {
@@ -295,7 +299,7 @@ else version (CRuntime_Bionic)
         int _size;
     }
 }
-else version (CRuntime_Newlib)
+else version (Newlib)
 {
     enum
     {
@@ -715,9 +719,10 @@ else version (CRuntime_Bionic)
     ///
     alias FILE = shared(__sFILE);
 }
-else version (CRuntime_Newlib)
+else version (Newlib)
 {
-    import core.sys.posix.sys.types : ssize_t;
+    version (BFOS) alias ssize_t = ptrdiff_t;
+    else import core.sys.posix.sys.types : ssize_t;
     import core.stdc.wchar_ : mbstate_t;
 
     ///
@@ -734,7 +739,8 @@ else version (CRuntime_Newlib)
         __sbuf _bf;
         int _lbfsize;
 
-        void* _data;
+        version (BFOS) {} // (newlib 4.6's, when it isn't built for Cygwin)
+        else void* _data;
         void* _cookie;
 
         ssize_t function(void*, void*, scope char*, size_t) _read;
@@ -752,6 +758,16 @@ else version (CRuntime_Newlib)
         __sbuf _lb;
 
         int _blksize;
+        version (BFOS)
+        {
+            fpos_t _offset;
+            void* _data;
+            void* _lock;
+            mbstate_t _mbstate;
+            int _flags2;
+        }
+        else
+        {
         int _flags2;
 
         long _offset;
@@ -759,6 +775,7 @@ else version (CRuntime_Newlib)
 
         void* _lock;
         mbstate_t _mbstate;
+        }
     }
 
     ///
@@ -1095,7 +1112,7 @@ else version (CRuntime_Musl)
         _IONBF = 2,
     }
 }
-else version (CRuntime_Newlib)
+else version (Newlib)
 {
     enum
     {
@@ -1836,7 +1853,7 @@ else version (CRuntime_Musl)
     pragma(printf)
     int vsnprintf(scope char* s, size_t n, scope const char* format, va_list arg);
 }
-else version (CRuntime_Newlib)
+else version (Newlib)
 {
   // No unsafe pointer manipulation.
   @trusted

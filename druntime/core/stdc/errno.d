@@ -1,3 +1,4 @@
+// Changed for BFOS: libd's README.md says how to see what's different from GCC's
 /**
  * D header file for C99.
  *
@@ -22,6 +23,9 @@ else version (TVOS)
     version = Darwin;
 else version (WatchOS)
     version = Darwin;
+
+version (CRuntime_Newlib) version = Newlib;
+version (BFOS) version = Newlib; // (gdc doesn't let us set CRuntime_Newlib)
 
 version (ARM)     version = ARM_Any;
 version (AArch64) version = ARM_Any;
@@ -67,7 +71,7 @@ else version (CRuntime_Musl)
         alias errno = __errno_location;
     }
 }
-else version (CRuntime_Newlib)
+else version (Newlib)
 {
     extern (C)
     {
@@ -250,7 +254,7 @@ version (CRuntime_Microsoft)
     enum ETXTBSY            = 139;
     enum EWOULDBLOCK        = 140;
 }
-else version (CRuntime_Newlib)
+else version (Newlib)
 {
     enum EPERM = 1;
     enum ENOENT = 2;
