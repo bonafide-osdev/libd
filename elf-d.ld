@@ -40,11 +40,12 @@ SECTIONS
 	start_of_data = . ;
 	.data :	
 	{
-		/* C++ constructors and destructors: each list starts with its
-		   length and ends with 0. Modern gcc puts them in .init_array and
+		/* C++ constructors and destructors: lib's cstart.c calls
+		   them. Modern gcc puts them in .init_array and
 		   .fini_array, older ones in .ctors and .dtors */
-		__CTOR_LIST__ = .; LONG((__CTOR_END__ - __CTOR_LIST__) / 4 - 2) *(.init_array*) *(.ctors*) LONG(0) __CTOR_END__ = .;
-		__DTOR_LIST__ = .; LONG((__DTOR_END__ - __DTOR_LIST__) / 4 - 2) *(.fini_array*) *(.dtors*) LONG(0) __DTOR_END__ = .;
+		. = ALIGN(8);
+		__CTOR_LIST__ = .; *(.init_array*) *(.ctors*) __CTOR_END__ = .;
+		__DTOR_LIST__ = .; *(.fini_array*) *(.dtors*) __DTOR_END__ = .;
 		*(.data)
 		*(.data.*)
 		*(.gnu.linkonce.d.*)
