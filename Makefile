@@ -7,6 +7,7 @@ BFOS_CODE = \
 	bfos/core/sys/bfos/time.d \
 	bfos/core/thread/osthread.d \
 	bfos/gcc/sections/bfos.d \
+	bfos/os/cap.d \
 	bfos/os/ipc.d
 
 # (these only have declarations, and what they declare isn't all in our libc)
