@@ -4,5 +4,7 @@ ALL_OBJS += $(STAGING)/lib/libd.a
 LDOPTS += $(STAGING)/lib/libd.a
 DFLAGS += -I$(STAGING)/include/d
 LINK_SCRIPT = $(BUILD_HELPERS)/elf-d.ld
+# (there isn't a shared libd, and it needs all of libc to be where it can find its data)
+override SHARED_LIBS = 0
 
 include $(BUILD_HELPERS)/Makefile.user
