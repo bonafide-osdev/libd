@@ -41,12 +41,25 @@ Our libc is newlib, which druntime knows about (`version (CRuntime_Newlib)`), bu
 gdc doesn't let us set that version. So the files with parts for it have a
 `Newlib` version instead, which BFOS sets.
 
+## Shared libraries
+
+If there are shared libraries (`SHARED_LIBS`), programs use `libd.so`: it has all
+of the runtime, and the part of libgcc that does exceptions, as there can only be
+one of that. Otherwise they have what they need of `libd.a`.
+
+Each program, and each library with D in it, is linked with its own `dso.o`
+(`crt/dso.c`). That has a constructor which tells the runtime where its modules,
+data and exception tables are.
+
+The garbage collector looks in those, and not in the data of libraries written in
+C: something that only they have a pointer to can be freed.
+
 ## What doesn't work yet
 
 - Only the main thread can use D. So thread-local variables are shared, and
   the link script refuses a program's own: make them `__gshared` (a D module's
   variables are thread-local unless they say otherwise).
-- There are no backtraces, and no shared libraries.
+- There are no backtraces.
 - There's no Phobos (`std`).
 
 A D program's Makefile includes `$(BUILD_HELPERS)/Makefile.user-d`.

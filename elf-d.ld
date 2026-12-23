@@ -30,7 +30,7 @@ SECTIONS
 
 		/* Exceptions: how to undo each function's stack frame (it ends
 		   with a 0), and who catches what */
-		. = ALIGN(4);
+		. = ALIGN(8);
 		start_of_eh_frame = .;
 		KEEP (*(.eh_frame))
 		LONG(0)
