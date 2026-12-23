@@ -96,13 +96,29 @@ ThreadBase attachThread(ThreadBase t) @nogc nothrow
 /// they're scanned with it
 package void callWithStackShell(scope callWithStackShellDg fn) nothrow
 {
-    void*[4] regs = void;
-    asm pure nothrow @nogc
+    version (X86_64)
     {
-        "movl %%ebx, %0" : "=m" (regs[0]);
-        "movl %%esi, %0" : "=m" (regs[1]);
-        "movl %%edi, %0" : "=m" (regs[2]);
-        "movl %%ebp, %0" : "=m" (regs[3]);
+        void*[6] regs = void;
+        asm pure nothrow @nogc
+        {
+            "movq %%rbx, %0" : "=m" (regs[0]);
+            "movq %%rbp, %0" : "=m" (regs[1]);
+            "movq %%r12, %0" : "=m" (regs[2]);
+            "movq %%r13, %0" : "=m" (regs[3]);
+            "movq %%r14, %0" : "=m" (regs[4]);
+            "movq %%r15, %0" : "=m" (regs[5]);
+        }
+    }
+    else
+    {
+        void*[4] regs = void;
+        asm pure nothrow @nogc
+        {
+            "movl %%ebx, %0" : "=m" (regs[0]);
+            "movl %%esi, %0" : "=m" (regs[1]);
+            "movl %%edi, %0" : "=m" (regs[2]);
+            "movl %%ebp, %0" : "=m" (regs[3]);
+        }
     }
     fn(&regs[0]);
 }
