@@ -3,25 +3,27 @@
  * druntime has for each kind of system.
  *
  * This is ours, not GCC's: it has what the rest of druntime uses from the
- * others (elf.d, pecoff.d), with the same names. A program is one ELF file with
- * no shared libraries, so there's only ever one "DSO", and the link script says
- * where its data is.
+ * others (elf.d, pecoff.d), with the same names. A "DSO" is the program, or a
+ * shared library with D in it. Each has a constructor (crt/dso.c) that says
+ * where its things are.
  */
 module gcc.sections.bfos;
 
 import rt.minfo : ModuleGroup;
 
-/// From the link script (libc's elf.ld)
-private extern (C) extern __gshared
+/// What crt/dso.c says about each one
+private struct DSOInfo
 {
-    ubyte start_of_data, end_of_data, start_of_bss, end_of_bss;
-    ubyte start_of_eh_frame;
+    immutable(ModuleInfo*)* startOfModules, endOfModules;
+    void* startOfData, endOfData;
+    void* startOfBss, endOfBss;
+    const(void)* startOfEhFrame;
+    void*[8] frameInfo; // for libgcc to keep things in (its struct object: 6 words)
 }
 
 /// From libgcc: tell it where the unwind tables are, which gcc's own startup
 /// files (crtbegin.o) would do. ob is somewhere for it to keep that
 private extern (C) void __register_frame_info(const void* begin, void* ob) nothrow @nogc;
-private __gshared void*[8] _frameInfo; // (its struct object: 6 words)
 
 alias SectionGroup = DSO;
 
@@ -29,12 +31,22 @@ struct DSO
 {
     static int opApply(scope int delegate(ref DSO) dg)
     {
-        return dg(_program);
+        foreach (ref dso; _dsos[0 .. _dsoCount])
+        {
+            if (auto res = dg(dso))
+                return res;
+        }
+        return 0;
     }
 
     static int opApplyReverse(scope int delegate(ref DSO) dg)
     {
-        return dg(_program);
+        foreach_reverse (ref dso; _dsos[0 .. _dsoCount])
+        {
+            if (auto res = dg(dso))
+                return res;
+        }
+        return 0;
     }
 
     @property immutable(ModuleInfo*)[] modules() const nothrow @nogc
@@ -58,14 +70,27 @@ private:
     void[][2] _gcRanges;
 }
 
-private __gshared DSO _program;
+// (what a library needs is before it, and the program's last. loader's limit is 16)
+private __gshared DSO[16] _dsos;
+private __gshared size_t _dsoCount;
+
+/// Each one's constructor calls this, before the runtime starts
+extern (C) void _d_bfos_add_dso(DSOInfo* info) nothrow @nogc
+{
+    import core.stdc.stdlib : abort;
+
+    if (_dsoCount == _dsos.length)
+        abort();
+    DSO* dso = &_dsos[_dsoCount++];
+    dso._moduleGroup = ModuleGroup(info.startOfModules[0 .. info.endOfModules - info.startOfModules]);
+    dso._gcRanges[0] = info.startOfData[0 .. info.endOfData - info.startOfData];
+    dso._gcRanges[1] = info.startOfBss[0 .. info.endOfBss - info.startOfBss];
+    __register_frame_info(info.startOfEhFrame, info.frameInfo.ptr);
+}
 
 /// Called before the garbage collector starts
 void initSections() nothrow @nogc
 {
-    __register_frame_info(&start_of_eh_frame, _frameInfo.ptr);
-    _program._gcRanges[0] = (cast(void*) &start_of_data)[0 .. &end_of_data - &start_of_data];
-    _program._gcRanges[1] = (cast(void*) &start_of_bss)[0 .. &end_of_bss - &start_of_bss];
 }
 
 /// Called after it ends
@@ -91,24 +116,8 @@ void scanTLSRanges(void*, scope ScanDG) nothrow
 {
 }
 
-/// What gdc passes to _d_dso_registry
-private struct CompilerDSOData
+/// gdc makes a constructor and a destructor that call this, to say where the
+/// modules are. crt/dso.c has said that already, and where the data is too
+extern (C) void _d_dso_registry(void*) nothrow @nogc
 {
-    size_t _version;
-    void** _slot;
-    immutable(ModuleInfo*)* _minfo_beg, _minfo_end;
-}
-
-/// Each D object file has a constructor and a destructor that call this. Only
-/// the first of them does it, with the list of all of the program's modules
-extern (C) void _d_dso_registry(CompilerDSOData* data) nothrow @nogc
-{
-    if (*data._slot is null)
-    {
-        *data._slot = &_program;
-        _program._moduleGroup = ModuleGroup(
-            data._minfo_beg[0 .. data._minfo_end - data._minfo_beg]);
-    }
-    else
-        *data._slot = null;
 }

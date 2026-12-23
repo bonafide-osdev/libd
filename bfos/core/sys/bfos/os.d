@@ -18,5 +18,5 @@ bool yield();
 bool get_time(ulong* time); /// in 100ths of a second
 void set_description(const char* description);
 
-/// The top of the main thread's stack (cstart.c)
+/// The top of the main thread's stack (libc's libraries.c)
 extern __gshared void* tos_addr;

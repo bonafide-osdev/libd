@@ -1,10 +1,12 @@
 # The template D programs include (as Makefile.user-d): lib's, with the D
-# runtime and its link script
-ALL_OBJS += $(STAGING)/lib/libd.a
-LDOPTS += $(STAGING)/lib/libd.a
+# runtime and its link scripts. (dso.o tells the runtime about the program)
+ALL_OBJS += $(STAGING)/lib/dso.o $(STAGING)/lib/libd.a
+LDOPTS += $(STAGING)/lib/dso.o $(STAGING)/lib/libd.a
 DFLAGS += -I$(STAGING)/include/d
+ifeq ($(SHARED_LIBS),1)
+LINK_SCRIPT = $(BUILD_HELPERS)/elf-shared-d.ld
+else
 LINK_SCRIPT = $(BUILD_HELPERS)/elf-d.ld
-# (there isn't a shared libd, and it needs all of libc to be where it can find its data)
-override SHARED_LIBS = 0
+endif
 
 include $(BUILD_HELPERS)/Makefile.user
