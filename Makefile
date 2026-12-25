@@ -4,6 +4,7 @@ BFOS_CODE = \
 	bfos/core/stdc/time.d \
 	bfos/core/sys/bfos/mutex.d \
 	bfos/core/sys/bfos/os.d \
+	bfos/core/sys/bfos/posix.d \
 	bfos/core/sys/bfos/time.d \
 	bfos/core/thread/osthread.d \
 	bfos/gcc/sections/bfos.d \
