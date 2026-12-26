@@ -32,8 +32,7 @@ SECTIONS
 		*(.gnu.linkonce.t.*)
 	} :text
 
-	/* Code and data on separate pages (svn r662) */
-	.rodata ALIGN(0x1000) :
+	.rodata :
 	{
 		*(.rodata)
 		*(.rodata.*)
@@ -47,6 +46,9 @@ SECTIONS
 		LONG(0)
 		*(.gcc_except_table .gcc_except_table.*)
 	}
+	/* Code and data on separate pages, as loader makes all of a segment writable if any
+	   of its pages has data in it */
+	. = ALIGN(0x1000);
 	/* The data and bss, for phobos's garbage collector (svn r643) */
 	start_of_data = . ;
 	/* Constructors and destructors: cstart.c calls a program's, and loader
