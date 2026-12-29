@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Scott Parlane
+// SPDX-License-Identifier: LGPL-3.0-only
+
 /**
  * The functions for files that newlib and our libc have from Posix. (druntime only has them in core.sys.posix for
  * systems that are Posix to the compiler, and BFOS isn't.) This is ours, not druntime's.

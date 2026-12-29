@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Scott Parlane
+// SPDX-License-Identifier: LGPL-3.0-only
+
 /*
  * Every D program and shared library is linked with its own copy of this, which
  * tells the runtime where its modules and data are. (It's what gcc's crtbegin.o
